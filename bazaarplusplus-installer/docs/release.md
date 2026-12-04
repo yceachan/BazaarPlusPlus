@@ -27,6 +27,10 @@ On macOS, producer inputs are arm64, deployment target 12.0, system-linked, ABI-
 
 `loadUpdaterSigningEnv` and `loadMacosDeveloperIdEnv` in `scripts/bundle.ts` read each signing value from the environment, else from the files staged in `BPP_SIGNING_SECRETS_DIR`; without that directory only exported values count, except that `loadAppleSigningIdentityEnv` falls back to the only Developer ID Application identity in the keychain. `assertMacosTrampolineStub` in `scripts/checks/prebuild-check.ts` independently verifies the trampoline architecture and deployment target.
 
+### Proton prototype RPM
+
+The local Fedora build reuses the published Windows Payload. Use the Windows Platform Release Manifest to check the game's `Managed/` digest and the installer download's SHA-256. Extract `BepInExSource/BepInEx.zip` into `src-tauri/resources/BepInExSource/windows/BepInEx.zip`, then run `bun run tauri build --bundles rpm` from the installer project with the locked workspace dependencies installed. The Linux Tauri configuration bundles the archive and produces an RPM for manual installation and updates.
+
 ## Artifact And Upload Contract
 
 `createArtifactManifest` in `../release/artifact-manifest.ts` is called by the product coordinator only after packaging and source/Git revalidation. It records one complete installer/updater pair and the signed Managed Payload zip for every desktop release, the sealed Payload receipt, Git identity, sizes, hashes and signature content. Failed builds remove the previous receipt; there is no standalone command to create a receipt for leftover bundles.

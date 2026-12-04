@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { scheduleNotoSansScLoad } from './features/shared/notoSansSc';
-import { isWindowsPlatform } from './features/shared/platform';
+import { isLinuxPlatform, isWindowsPlatform } from './features/shared/platform';
 import { hasTauriRuntime } from './api/runtime';
 import { LocaleProvider } from './i18n/LocaleProvider';
 import './styles/index.css';
@@ -11,8 +11,13 @@ import './styles/index.css';
 // Platform-dependent chrome (Windows fonts, the macOS overlay title bar's
 // traffic-light inset) must be right on the first frame.
 const windows = isWindowsPlatform();
-document.documentElement.dataset.bppPlatform = windows ? 'windows' : 'macos';
-if (!windows && hasTauriRuntime()) {
+const linux = isLinuxPlatform();
+document.documentElement.dataset.bppPlatform = windows
+  ? 'windows'
+  : linux
+    ? 'linux'
+    : 'macos';
+if (!windows && !linux && hasTauriRuntime()) {
   document.documentElement.dataset.bppTitlebar = 'overlay';
 }
 

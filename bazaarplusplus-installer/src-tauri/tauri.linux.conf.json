@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BazaarPlusPlus Proton Prototype",
+  "build": {
+    "beforeBuildCommand": "bun run typecheck && bun run build:frontend",
+    "beforeBundleCommand": null
+  },
+  "bundle": {
+    "targets": ["rpm"],
+    "createUpdaterArtifacts": false,
+    "icon": ["icons/icon.png"],
+    "resources": {
+      "resources/BepInExSource/windows/BepInEx.zip": "BepInExSource/BepInEx.zip"
+    }
+  }
+}
