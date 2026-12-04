@@ -489,6 +489,8 @@ const zh = {
   applicationVersionHeading: '应用版本',
   developmentBuild: '开发版',
   stableBuild: '正式版',
+  protonPrototype: '社区 Proton 原型',
+  protonLaunchOptions: 'Steam 启动选项',
   maintenanceToolsHeading: '高级操作',
   maintenanceToolsHint: '卸载插件、重置 BepInEx 或删除本地数据',
   maintenanceResetDataDescription: '删除本地数据库、截图与回放',
@@ -1033,6 +1035,8 @@ const en: Record<MessageKey, string> = {
   applicationVersionHeading: 'App version',
   developmentBuild: 'Development',
   stableBuild: 'Stable',
+  protonPrototype: 'Community Proton prototype',
+  protonLaunchOptions: 'Steam launch options',
   maintenanceToolsHeading: 'Advanced',
   maintenanceToolsHint: 'Uninstall, reset BepInEx, or delete local data',
   maintenanceResetDataDescription:

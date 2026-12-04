@@ -122,9 +122,9 @@ fn seed_legacy_roots(fixture: &Fixture) {
     let game = &fixture.game;
     #[cfg(target_os = "macos")]
     std::fs::create_dir_all(game.join("TheBazaar.app")).unwrap();
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     write(&game.join("TheBazaar.exe"), b"exe");
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     write(&game.join("TheBazaar"), b"exe");
     write(&game.join("BazaarPlusPlus/bazaarplusplus.db"), &[0; 12]);
     write(&game.join("BazaarPlusPlusV4/bazaarplusplus.db"), &[0; 34]);

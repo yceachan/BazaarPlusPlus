@@ -14,7 +14,10 @@ import { hasTauriRuntime } from '../api/runtime';
 import { Button } from '@bazaarplusplus/ui';
 import { useUpdater } from '../features/about/UpdaterProvider';
 import type { AppBootstrapController } from '../features/about/useAppBootstrap';
-import { isWindowsPlatform } from '../features/shared/platform';
+import {
+  isLinuxPlatform,
+  isWindowsPlatform
+} from '../features/shared/platform';
 import { useShellStreamServiceRunning } from '../features/stream/useShellStreamServiceRunning';
 import { useI18n } from '../i18n/LocaleProvider';
 import douyinPng from '../../static/support/douyin.png';
@@ -95,8 +98,12 @@ function ShellHeaderActions({
         />
       </div>
 
-      <span className="bpp-header-actions-divider" aria-hidden="true" />
-      <ShellUpdateCheck />
+      {!(hasTauriRuntime() && isLinuxPlatform()) && (
+        <>
+          <span className="bpp-header-actions-divider" aria-hidden="true" />
+          <ShellUpdateCheck />
+        </>
+      )}
 
       <WindowsWindowControls />
     </div>

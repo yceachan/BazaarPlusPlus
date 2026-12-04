@@ -29,6 +29,7 @@ const host = vi.hoisted(() => {
 
 vi.mock('./api/runtime', () => ({ hasTauriRuntime: () => host.runtime }));
 vi.mock('./features/shared/platform', () => ({
+  isLinuxPlatform: () => false,
   isWindowsPlatform: () => host.windows
 }));
 vi.mock('./api/commandClient', async () => {

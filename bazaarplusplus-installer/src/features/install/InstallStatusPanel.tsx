@@ -5,10 +5,14 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import brandMark from '../../../static/brand/bpp-mark.svg';
 import { PrimaryInstallActionButton } from './PrimaryInstallActionButton';
 import { presentInstallWarning } from './installProblems';
+import { isLinuxPlatform } from '../shared/platform';
+import { hasTauriRuntime } from '../../api/runtime';
 import type {
   InstallPageSnapshot,
   InstallWorkflowIntents
 } from './installWorkflow';
+
+const PROTON_LAUNCH_OPTIONS = 'WINEDLLOVERRIDES="winhttp.dll=n,b" %command%';
 
 export function InstallStatusPanel({
   snapshot,
@@ -20,7 +24,7 @@ export function InstallStatusPanel({
   appVersion: string;
 }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'path' | 'proton' | null>(null);
   const state = snapshot.data;
   const installed = state.mod_state.installed;
   const healthy = state.mod_state.ready;
@@ -37,11 +41,12 @@ export function InstallStatusPanel({
       : t('installOverviewNotInstalledDescription');
   const selectedPath = state.selected_game_path;
 
-  const copyPath = async () => {
-    if (!selectedPath) return;
-    await navigator.clipboard.writeText(selectedPath);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+  const linux = hasTauriRuntime() && isLinuxPlatform();
+  const copy = async (value: string | null, target: 'path' | 'proton') => {
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
+    setCopied(target);
+    window.setTimeout(() => setCopied(null), 1600);
   };
 
   return (
@@ -93,10 +98,10 @@ export function InstallStatusPanel({
               variant="ghost"
               size="icon-sm"
               disabled={!selectedPath}
-              onClick={() => void copyPath()}
-              title={copied ? t('pathCopied') : t('copyPath')}
-              aria-label={copied ? t('pathCopied') : t('copyPath')}
-              icon={copied ? <Check /> : <Copy />}
+              onClick={() => void copy(selectedPath, 'path')}
+              title={copied === 'path' ? t('pathCopied') : t('copyPath')}
+              aria-label={copied === 'path' ? t('pathCopied') : t('copyPath')}
+              icon={copied === 'path' ? <Check /> : <Copy />}
             />
             <Button
               variant="ghost"
@@ -113,11 +118,34 @@ export function InstallStatusPanel({
           <span className="bpp-kv-value bpp-tnum">
             {appVersion}
             <Badge tone="neutral" dot={false} className="ml-2">
-              {import.meta.env.DEV ? t('developmentBuild') : t('stableBuild')}
+              {linux
+                ? t('protonPrototype')
+                : import.meta.env.DEV
+                  ? t('developmentBuild')
+                  : t('stableBuild')}
             </Badge>
           </span>
           <span />
         </div>
+
+        {linux && selectedPath && (
+          <div className="bpp-kv">
+            <span className="bpp-kv-key">{t('protonLaunchOptions')}</span>
+            <code className="bpp-kv-value mono selectable">
+              {PROTON_LAUNCH_OPTIONS}
+            </code>
+            <span className="bpp-kv-actions">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void copy(PROTON_LAUNCH_OPTIONS, 'proton')}
+                icon={copied === 'proton' ? <Check /> : <Copy />}
+              >
+                {copied === 'proton' ? t('pathCopied') : t('copy')}
+              </Button>
+            </span>
+          </div>
+        )}
       </section>
 
       {state.warnings.length > 0 && (

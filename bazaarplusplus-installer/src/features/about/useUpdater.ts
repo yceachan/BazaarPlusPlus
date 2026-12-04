@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasTauriRuntime } from '../../api/runtime';
+import { isLinuxPlatform } from '../shared/platform';
 import {
   claimStartupCheck,
   createUpdaterMachine,
@@ -23,7 +24,7 @@ export function useUpdaterState(): UpdaterController {
   const machine = machineRef.current;
 
   useEffect(() => {
-    if (!hasTauriRuntime()) return;
+    if (!hasTauriRuntime() || isLinuxPlatform()) return;
     if (!claimStartupCheck()) return;
     void machine.checkNow({ silent: true });
   }, [machine]);
