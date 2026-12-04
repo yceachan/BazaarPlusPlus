@@ -20,7 +20,7 @@ For macOS Steam installations, `plan_install` keeps Steam running when detected 
 
 ## Running-Game Refusal
 
-`ensure_game_stopped` in `src-tauri/src/services/game_process.rs` is the fail-closed check every operation that rewrites or deletes game-directory files runs first: install, uninstall, Reset, BepInEx reset, and Legacy Root deletion. It refuses when the game is running and when the process list cannot be inspected. Each `GameStoppedOperation` reports its own semantic problem code (`install_blocked_by_game`, `reset_blocked_by_game`, and so on); an inspection failure carries its cause as the diagnostic. `SystemGameProcessProbe` matches `TheBazaar.exe` on Windows and, on macOS, an executable under the selected game bundle’s `Contents/MacOS/`, including the trampoline's `.orig`. The game has no build for other platforms, where the probe reports it stopped. Tests inject a `GameProcessProbe` instead.
+`ensure_game_stopped` in `src-tauri/src/services/game_process.rs` is the fail-closed check before install, uninstall, Reset, BepInEx reset, and Legacy Root deletion. It refuses while the game runs or process inspection fails. Each `GameStoppedOperation` reports its own semantic problem code and attaches the cause of an inspection failure. `SystemGameProcessProbe` matches the selected installation's `TheBazaar.exe` on Windows, its bundle executable or trampoline `.orig` on macOS, and its mapped `TheBazaar.exe` under Proton on Linux.
 
 ## Data Maintenance Lock
 
@@ -33,6 +33,10 @@ For macOS Steam installations, `plan_install` keeps Steam running when detected 
 Tempo replaces the build folder during a game download. The Desktop Host and Updater also migrate build-local data on first start. If the move fails, they use the existing directory and Install or Repair can retry it. History, Stream and Reset resolve that same directory. If an update removes the native recorder or macOS launch bootstrap, the Install page offers Repair. On macOS, Tempo installations use the same trampoline as Steam and skip Steam configuration. See [Tempo Launcher Handoff](adr/0011-tempo-launcher-handoff.md).
 
 If macOS reports “Operation not permitted” while writing inside the game bundle, allow BazaarPlusPlus under System Settings → Privacy & Security → App Management and retry.
+
+### Steam Proton on Linux
+
+The prototype targets x86-64 Fedora with RPM Steam. The installer resolves the Steam library using `candidate_steam_paths` and `get_game_path_from_vdf` in `src-tauri/src/services/detect/steam.rs`. It installs the Windows Payload and opens the game's Steam entry. In the game's Steam properties, add the DLL override shown on the Install page, preserving any existing settings and a single `%command%`. Steam owns this setting across install, repair, and uninstall.
 
 ## macOS Trampoline Invariant
 

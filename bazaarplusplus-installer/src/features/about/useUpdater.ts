@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { commandClient } from '../../api/commandClient';
 import { hasTauriRuntime } from '../../api/runtime';
+import { isLinuxPlatform } from '../shared/platform';
 import type { MainWindowBootState } from '../../types/generated/commands';
 import { awaitMainWindowBootState } from '../shared/windowActivity';
 import {
@@ -134,7 +135,7 @@ export function useUpdaterState(): UpdaterController {
 
     void ensureBootInitialized().then((outcome) => {
       if (!effectActive || outcome.status !== 'ready' || !outcome.boot) return;
-      if (manualCheckPendingRef.current) return;
+      if (isLinuxPlatform() || manualCheckPendingRef.current) return;
       if (!claimStartupCheck(outcome.boot.skipStartupUpdateCheck)) return;
       void machine.checkNow({ silent: true });
     });
@@ -161,7 +162,7 @@ export function useUpdaterState(): UpdaterController {
       void machine.checkNow();
       return;
     }
-    if (manualCheckPendingRef.current) return;
+    if (isLinuxPlatform() || manualCheckPendingRef.current) return;
     const current = machine.getSnapshot();
     if (
       current.phase === 'failed' &&

@@ -145,9 +145,11 @@ impl GameProcessProbe for SystemGameProcessProbe {
                 false,
             )
         }
-        // The game ships no build for other platforms, so no process of it can
-        // run here.
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        #[cfg(target_os = "linux")]
+        {
+            proton_game_is_running(game_path, Path::new("/proc"))
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
             let _ = game_path;
             Ok(false)
@@ -155,6 +157,56 @@ impl GameProcessProbe for SystemGameProcessProbe {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn proton_game_is_running(game_path: &Path, proc_path: &Path) -> anyhow::Result<bool> {
+    use anyhow::Context as _;
+    use std::{fs, io::ErrorKind};
+
+    let game_path = game_path
+        .canonicalize()
+        .context("Cannot resolve the game directory")?;
+    let executable = game_path.join("TheBazaar.exe");
+    let executable = executable.as_os_str().as_encoded_bytes();
+    let processes = fs::read_dir(proc_path).context("Cannot inspect game processes")?;
+    for process in processes {
+        let process = process.context("Cannot list processes")?;
+        if !process
+            .file_name()
+            .as_encoded_bytes()
+            .iter()
+            .all(u8::is_ascii_digit)
+        {
+            continue;
+        }
+        let process = process.path();
+        match fs::read(process.join("comm")) {
+            Ok(name) if name.strip_suffix(b"\n") == Some(b"TheBazaar.exe") => {}
+            Ok(_) => continue,
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => return Err(error).context("Cannot read process name"),
+        }
+
+        // Proton runs Wine's preloader as the Linux executable. The mapped PE
+        // image gives the actual game path, including a secondary Steam library.
+        let maps = match fs::read(process.join("maps")) {
+            Ok(maps) => maps,
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => return Err(error).context("Cannot inspect the Proton game's executable"),
+        };
+        if maps.split(|byte| *byte == b'\n').any(|line| {
+            let Some(path) = line.splitn(6, |byte| *byte == b' ').nth(5) else {
+                return false;
+            };
+            let path = path.trim_ascii_start();
+            path.strip_suffix(b" (deleted)").unwrap_or(path) == executable
+        }) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Fail-closed check run before `operation` touches files under `game_path`.
 pub(crate) fn ensure_game_stopped(
     game_path: &Path,
     operation: GameStoppedOperation,
@@ -312,5 +364,31 @@ mod tests {
                 Ok(())
             );
         }
+    }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn proton_probe_matches_the_selected_steam_installation() {
+        let proc = tempfile::tempdir().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let game = directory.path().join("The Bazaar");
+        std::fs::create_dir(&game).unwrap();
+        let process = proc.path().join("42");
+        std::fs::create_dir(&process).unwrap();
+        std::fs::write(process.join("comm"), "TheBazaar.exe\n").unwrap();
+        std::fs::write(
+            process.join("maps"),
+            "140000000-140001000 r--p 00000000 00:26 123     /other/The Bazaar/TheBazaar.exe\n",
+        )
+        .unwrap();
+        assert!(!proton_game_is_running(&game, proc.path()).unwrap());
+        std::fs::write(
+            process.join("maps"),
+            format!(
+                "140000000-140001000 r--p 00000000 00:26 123     {}/TheBazaar.exe\n",
+                game.canonicalize().unwrap().display()
+            ),
+        )
+        .unwrap();
+        assert!(proton_game_is_running(&game, proc.path()).unwrap());
     }
 }

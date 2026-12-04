@@ -17,8 +17,8 @@ fn debug_paths_label(paths: &[PathBuf]) -> Vec<String> {
 
 fn candidate_steam_paths() -> Vec<PathBuf> {
     #[cfg_attr(
-        not(any(target_os = "macos", target_os = "windows")),
-        expect(unused_mut, reason = "only macOS and Windows have Steam paths")
+        not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+        expect(unused_mut, reason = "this platform has no Steam paths")
     )]
     let mut candidates = Vec::new();
 
@@ -29,6 +29,21 @@ fn candidate_steam_paths() -> Vec<PathBuf> {
         {
             if path.exists() {
                 candidates.push(path);
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let roots = [
+            dirs::home_dir().map(|home| home.join(".steam/steam")),
+            dirs::data_dir().map(|data| data.join("Steam")),
+        ];
+        for path in roots.into_iter().flatten() {
+            if let Ok(root) = path.canonicalize() {
+                if root.is_dir() && !candidates.contains(&root) {
+                    candidates.push(root);
+                }
             }
         }
     }
