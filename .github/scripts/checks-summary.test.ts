@@ -159,6 +159,20 @@ test('only a member pull request may select no checks', () => {
   assert.equal(summarize(selected).ok, false, 'local with selected checks');
 });
 
+test('public fork pushes skip only private Mod jobs', () => {
+  const f = fixture();
+  f.eventName = 'push';
+  f.modCredentials = 'false';
+  f.needs.classify.outputs['private-mod-checks'] = 'false';
+  for (const job of ['mod-macos', 'mod-windows', 'mod-android'])
+    f.needs[job].result = 'skipped';
+  const result = summarize(f);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.coverage, []);
+  f.needs['installer-windows'].result = 'failure';
+  assert.equal(summarize(f).ok, false);
+});
+
 test('workflow wiring summarizes every optional job and isolates every manual run', () => {
   const workflow = fs.readFileSync(
     new URL('../workflows/checks.yml', import.meta.url),
