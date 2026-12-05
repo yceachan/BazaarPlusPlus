@@ -71,3 +71,11 @@ pub struct InstallWarning {
 pub struct GameDirectorySelection {
     pub game_path: Option<String>,
 }
+
+#[derive(Clone, Copy, Debug, Serialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ProtonLaunchStatus {
+    Ready,
+    NeedsOptions,
+    Running,
+}
