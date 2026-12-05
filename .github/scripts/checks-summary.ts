@@ -60,6 +60,8 @@ export function summarize({
   const rows: SummaryRow[] = [];
   const coverage: string[] = [];
   let local = false;
+  const publicFork =
+    needs.classify?.outputs?.['private-mod-checks'] === 'false';
   let plan: ChecksPlan = {};
   try {
     if (needs.classify?.result !== 'success')
@@ -91,7 +93,10 @@ export function summarize({
     for (const scope of SCOPES)
       if (needs.classify.outputs[scope] !== String(plan[scope].length > 0))
         throw new Error(`Inconsistent selection: ${scope}`);
-    if (['mod-macos', 'mod-windows'].some((scope) => plan[scope].length)) {
+    if (
+      !publicFork &&
+      ['mod-macos', 'mod-windows'].some((scope) => plan[scope].length)
+    ) {
       coverage.push('online');
       if (needs.classify.outputs.compatibility === 'true')
         coverage.push('staging / ptr');
@@ -111,10 +116,12 @@ export function summarize({
       const reasons = plan[job];
       let status = needs[job]?.result ?? 'missing';
       if (!reasons.length) status = '不受影响';
-      else if (job.startsWith('mod-') && fork) {
+      else if (job.startsWith('mod-') && (fork || publicFork)) {
         if (status !== 'skipped')
           errors.push(`${job}: fork exception expected skipped, got ${status}`);
-        status = 'fork 例外：需本地 Mod 验证，不提供私有快照凭据';
+        status = publicFork
+          ? '公开 fork：私有快照检查需在具备凭据的环境运行'
+          : 'fork 例外：需本地 Mod 验证，不提供私有快照凭据';
       } else {
         if (job.startsWith('mod-') && modCredentials !== 'true')
           errors.push(

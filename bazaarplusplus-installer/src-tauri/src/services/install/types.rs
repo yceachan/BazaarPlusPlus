@@ -74,6 +74,13 @@ pub struct GameDirectorySelection {
 
 #[derive(Clone, Copy, Debug, Serialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(
+        dead_code,
+        reason = "Proton-only states remain in the shared IPC binding"
+    )
+)]
 pub enum ProtonLaunchStatus {
     Ready,
     NeedsOptions,
