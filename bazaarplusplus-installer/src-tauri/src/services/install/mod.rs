@@ -1,11 +1,13 @@
 mod operation;
 mod plan;
+#[cfg(target_os = "linux")]
+pub(crate) mod proton;
 mod types;
 
 pub(crate) use operation::{install, InstallRequest};
 pub use types::{
     GameDirectorySelection, InstallActions, InstallGameState, InstallModState, InstallState,
-    InstallWarning, InstallWarningCode, ResetBepinexResult, ResetBppDataResult,
+    InstallWarning, InstallWarningCode, ProtonLaunchStatus, ResetBepinexResult, ResetBppDataResult,
 };
 
 use anyhow::Context as _;

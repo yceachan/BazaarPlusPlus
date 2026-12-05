@@ -25,6 +25,7 @@ export const commands = {
 	deleteLegacyRoot: (gamePath: string, name: string) => __TAURI_INVOKE<DeleteLegacyRootResult>("delete_legacy_root", { gamePath, name }),
 	uninstallMod: (gamePath: string) => __TAURI_INVOKE<InstallState>("uninstall_mod", { gamePath }),
 	launchGame: (gamePath: string) => __TAURI_INVOKE<null>("launch_game", { gamePath }),
+	getProtonLaunchStatus: (gamePath: string) => __TAURI_INVOKE<ProtonLaunchStatus>("get_proton_launch_status", { gamePath }),
 	/**
 	 *  End a game process that outlived its window. Both History and Install stall
 	 *  on that state — one cannot read the mod database, the other refuses to touch
@@ -395,6 +396,8 @@ export type LocalStreamFrame = {
 	command_args_json: string | null,
 	responds_to_seq: number | null,
 };
+
+export type ProtonLaunchStatus = "ready" | "needs_options" | "running";
 
 export type ResetBepinexResult = {
 	state: InstallState,

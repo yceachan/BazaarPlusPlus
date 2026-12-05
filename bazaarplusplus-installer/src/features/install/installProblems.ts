@@ -152,6 +152,10 @@ function installProblemMessageKey(problem: InstallProblem): MessageKey {
           return 'installProblemUninstallFailed';
         case 'launch':
           return 'installProblemLaunchFailed';
+        case 'proton_options':
+          return 'protonMissingOptions';
+        case 'proton_start_timeout':
+          return 'protonStartTimeout';
         case 'get_legacy_data_state':
           return 'installProblemLegacyDataFailed';
         case 'delete_legacy_root':

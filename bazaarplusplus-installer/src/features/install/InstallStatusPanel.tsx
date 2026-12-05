@@ -7,6 +7,7 @@ import { PrimaryInstallActionButton } from './PrimaryInstallActionButton';
 import { presentInstallWarning } from './installProblems';
 import { isLinuxPlatform } from '../shared/platform';
 import { hasTauriRuntime } from '../../api/runtime';
+import { useProtonLaunchStatus } from './useProtonLaunchStatus';
 import type {
   InstallPageSnapshot,
   InstallWorkflowIntents
@@ -34,14 +35,19 @@ export function InstallStatusPanel({
     : needsReinstall
       ? { tone: 'warn' as const, label: t('modNeedsReinstall') }
       : { tone: 'neutral' as const, label: t('notInstalled') };
-  const description = healthy
-    ? t('installOverviewHealthyShort')
-    : needsReinstall
-      ? t('installOverviewUpdateDescription')
-      : t('installOverviewNotInstalledDescription');
   const selectedPath = state.selected_game_path;
-
   const linux = hasTauriRuntime() && isLinuxPlatform();
+  const proton = useProtonLaunchStatus(linux && healthy ? selectedPath : null);
+  const description =
+    linux && healthy && proton === 'needs_options'
+      ? t('protonMissingOptions')
+      : linux && healthy && proton === 'unavailable'
+        ? t('protonStatusUnavailable')
+        : healthy
+          ? t('installOverviewHealthyShort')
+          : needsReinstall
+            ? t('installOverviewUpdateDescription')
+            : t('installOverviewNotInstalledDescription');
   const copy = async (value: string | null, target: 'path' | 'proton') => {
     if (!value) return;
     await navigator.clipboard.writeText(value);
@@ -76,6 +82,10 @@ export function InstallStatusPanel({
             intents={intents}
             descriptionId="install-hero-description"
             descriptionText={description}
+            protonStatus={linux ? proton : undefined}
+            onCopyProtonOptions={() =>
+              void copy(PROTON_LAUNCH_OPTIONS, 'proton')
+            }
           />
         </div>
 

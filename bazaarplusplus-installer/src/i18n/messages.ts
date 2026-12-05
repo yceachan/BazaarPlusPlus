@@ -75,6 +75,15 @@ const zh = {
   actionUninstall: '卸载',
   actionDelete: '删除',
   launchGame: '启动游戏',
+  gameStarting: '启动中…',
+  gameRunning: '游戏运行中',
+  protonCopyOptions: '复制 Steam 启动选项',
+  protonMissingOptions:
+    '请复制启动选项，粘贴到 Steam 库中《The Bazaar》的「属性 → 通用 → 启动选项」。',
+  protonStatusUnavailable:
+    '无法读取 Steam 启动选项。请确认 Steam 已登录，并重新打开安装器。',
+  protonStartTimeout:
+    '等待 Steam 启动游戏超时。请查看 Steam 是否正在更新或等待确认。',
   installed: '已安装',
   notInstalled: '未安装',
   ready: '就绪',
@@ -577,6 +586,15 @@ const en: Record<MessageKey, string> = {
   actionUninstall: 'Uninstall',
   actionDelete: 'Delete',
   launchGame: 'Launch game',
+  gameStarting: 'Starting…',
+  gameRunning: 'Game running',
+  protonCopyOptions: 'Copy Steam launch options',
+  protonMissingOptions:
+    'Copy the launch options and paste them under Properties → General → Launch Options for The Bazaar in Steam.',
+  protonStatusUnavailable:
+    'Could not read Steam launch options. Sign in to Steam and reopen the installer.',
+  protonStartTimeout:
+    'Steam did not start the game in time. Check for an update or a confirmation prompt in Steam.',
   installed: 'Installed',
   notInstalled: 'Not installed',
   ready: 'Ready',
