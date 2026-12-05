@@ -1,6 +1,33 @@
 use anyhow::bail;
 pub(crate) const THE_BAZAAR_APP_ID: &str = "1617400";
 pub(crate) const LAUNCH_OPTIONS_KEY: &str = "LaunchOptions";
+
+#[cfg(target_os = "linux")]
+pub(crate) fn bazaar_launch_options(content: &str) -> anyhow::Result<Option<String>> {
+    use anyhow::Context as _;
+    use keyvalues_parser::{Parser, Value};
+
+    let parsed = Parser::new()
+        .parse(content)
+        .context("Cannot parse Steam localconfig.vdf")?;
+    let mut current = &parsed.value;
+    for key in ["Software", "Valve", "Steam", "apps", THE_BAZAAR_APP_ID] {
+        let Some(next) = current.get_obj().and_then(|obj| {
+            obj.iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case(key))
+                .and_then(|(_, values)| values.first())
+        }) else {
+            return Ok(None);
+        };
+        current = next;
+    }
+    Ok(current
+        .get_obj()
+        .and_then(|obj| obj.get(LAUNCH_OPTIONS_KEY))
+        .and_then(|values| values.last())
+        .and_then(Value::get_str)
+        .map(str::to_owned))
+}
 pub(crate) fn launch_options_empty_in_content(vdf_content: &str) -> anyhow::Result<Option<bool>> {
     let lines = vdf_content.lines().collect::<Vec<_>>();
     let Some((apps_open, apps_close)) = find_apps_block(&lines) else {

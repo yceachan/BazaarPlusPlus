@@ -6,9 +6,9 @@ use tauri_plugin_dialog::DialogExt;
 use crate::problem::SemanticProblem;
 use crate::services::{
     install::{
-        detect_install_state, install, launch_selected_game, run_delete_legacy_root,
-        run_get_legacy_data_presence, run_get_legacy_data_state, run_reset_bepinex,
-        run_reset_bpp_data, run_uninstall, InstallRequest,
+        detect_install_state, install, run_delete_legacy_root, run_get_legacy_data_presence,
+        run_get_legacy_data_state, run_reset_bepinex, run_reset_bpp_data, run_uninstall,
+        InstallRequest,
     },
     legacy_data::{DeleteLegacyRootResult, LegacyDataPresence, LegacyDataState},
 };
@@ -115,12 +115,44 @@ pub async fn uninstall_mod(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn launch_game(game_path: String) -> Result<(), SemanticProblem> {
+pub async fn launch_game(app: tauri::AppHandle, game_path: String) -> Result<(), SemanticProblem> {
     let problem = |diagnostic: anyhow::Error| {
         crate::services::install::install_action_problem("launch", diagnostic)
     };
     crate::problem::run_blocking(problem, move || {
-        launch_selected_game(std::path::Path::new(&game_path)).map_err(problem)
+        let game_path = std::path::Path::new(&game_path);
+        #[cfg(target_os = "linux")]
+        {
+            crate::services::install::proton::launch(&app, game_path)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = app;
+            crate::services::install::launch_selected_game(game_path).map_err(problem)
+        }
     })
     .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_proton_launch_status(
+    app: tauri::AppHandle,
+    game_path: String,
+) -> Result<ProtonLaunchStatus, SemanticProblem> {
+    #[cfg(target_os = "linux")]
+    {
+        let problem =
+            |error| crate::services::install::install_action_problem("proton_status", error);
+        crate::problem::run_blocking(problem, move || {
+            crate::services::install::proton::status(&app, std::path::Path::new(&game_path))
+                .map_err(problem)
+        })
+        .await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, game_path);
+        Ok(ProtonLaunchStatus::Ready)
+    }
 }

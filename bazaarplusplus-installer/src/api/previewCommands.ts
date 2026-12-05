@@ -46,6 +46,7 @@ export function createPreviewCommands(native: CommandAdapter): CommandAdapter {
     deleteLegacyRoot: (...args) => native.deleteLegacyRoot(...args),
     uninstallMod: (...args) => native.uninstallMod(...args),
     launchGame: async () => null,
+    getProtonLaunchStatus: async () => 'ready',
     endGameProcess: async () => false,
     getStreamStatus: async () => idleStreamStatus,
     ensureStreamSession: async () => idleStreamStatus,
