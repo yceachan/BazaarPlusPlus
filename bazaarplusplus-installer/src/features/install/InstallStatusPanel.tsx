@@ -79,7 +79,7 @@ export function InstallStatusPanel({
           />
         </div>
 
-        <div className="bpp-kv">
+        <div className={linux ? 'bpp-kv bpp-proton-details' : 'bpp-kv'}>
           <span className="bpp-kv-key">
             {t('installationDirectoryHeading')}
           </span>
@@ -115,37 +115,47 @@ export function InstallStatusPanel({
           </span>
 
           <span className="bpp-kv-key">{t('applicationVersionHeading')}</span>
-          <span className="bpp-kv-value bpp-tnum">
+          <span
+            className={
+              linux
+                ? 'bpp-kv-value bpp-tnum gap-x-2 gap-y-1'
+                : 'bpp-kv-value bpp-tnum'
+            }
+          >
             {appVersion}
-            <Badge tone="neutral" dot={false} className="ml-2">
+            <Badge
+              tone="neutral"
+              dot={false}
+              className={linux ? undefined : 'ml-2'}
+            >
               {linux
-                ? t('protonPrototype')
+                ? t('protonBuild')
                 : import.meta.env.DEV
                   ? t('developmentBuild')
                   : t('stableBuild')}
             </Badge>
           </span>
           <span />
-        </div>
 
-        {linux && selectedPath && (
-          <div className="bpp-kv">
-            <span className="bpp-kv-key">{t('protonLaunchOptions')}</span>
-            <code className="bpp-kv-value mono selectable">
-              {PROTON_LAUNCH_OPTIONS}
-            </code>
-            <span className="bpp-kv-actions">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void copy(PROTON_LAUNCH_OPTIONS, 'proton')}
-                icon={copied === 'proton' ? <Check /> : <Copy />}
-              >
-                {copied === 'proton' ? t('pathCopied') : t('copy')}
-              </Button>
-            </span>
-          </div>
-        )}
+          {linux && selectedPath && (
+            <>
+              <span className="bpp-kv-key">{t('protonLaunchOptions')}</span>
+              <code className="bpp-kv-value bpp-mono bpp-selectable">
+                {PROTON_LAUNCH_OPTIONS}
+              </code>
+              <span className="bpp-kv-actions">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void copy(PROTON_LAUNCH_OPTIONS, 'proton')}
+                  icon={copied === 'proton' ? <Check /> : <Copy />}
+                >
+                  {copied === 'proton' ? t('pathCopied') : t('copy')}
+                </Button>
+              </span>
+            </>
+          )}
+        </div>
       </section>
 
       {state.warnings.length > 0 && (

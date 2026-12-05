@@ -102,6 +102,39 @@ function cmdTestPerformance(
 }
 
 function cmdTestCore(args: readonly string[], env: NodeJS.ProcessEnv): number {
+  const solution = 'tests/BazaarPlusPlus.CoreTests.slnx';
+  const [scope, ...props] = args;
+  if (scope !== '--without-android-host') return testCore(solution, args, env);
+
+  const filtered = `tests/BazaarPlusPlus.CoreTests.${crypto.randomUUID()}.slnx`;
+  const filteredPath = path.join(MOD_ROOT, filtered);
+  fs.copyFileSync(
+    path.join(MOD_ROOT, solution),
+    filteredPath,
+    fs.constants.COPYFILE_EXCL
+  );
+  try {
+    const result = runDotnet(
+      [
+        'sln',
+        filtered,
+        'remove',
+        'tests/AndroidHost.Tests/AndroidHost.Tests.csproj'
+      ],
+      { env }
+    );
+    if (result !== 0) return result;
+    return testCore(filtered, props, env);
+  } finally {
+    fs.unlinkSync(filteredPath);
+  }
+}
+
+function testCore(
+  solution: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv
+): number {
   const props = collectProps(args);
   const coreProps = ['-p:BppSnapshotPlatform=none', ...TEST_PROPS];
   const rawList = execFileSync(
@@ -129,13 +162,7 @@ function cmdTestCore(args: readonly string[], env: NodeJS.ProcessEnv): number {
 
   const diagnostics = testDiagnostics('core');
   const suiteCode = runDotnet(
-    [
-      'test',
-      'tests/BazaarPlusPlus.CoreTests.slnx',
-      ...diagnostics,
-      ...coreProps,
-      ...props
-    ],
+    ['test', solution, ...diagnostics, ...coreProps, ...props],
     { env }
   );
   if (suiteCode !== 0) return suiteCode;

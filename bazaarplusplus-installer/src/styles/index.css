@@ -87,6 +87,25 @@ body {
   font-size: var(--bpp-type-caption);
 }
 
+.bpp-proton-details {
+  align-items: stretch;
+}
+.bpp-proton-details > * {
+  padding-block: 8px;
+}
+.bpp-proton-details :is(.bpp-kv-key, .bpp-kv-value, .bpp-badge) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.bpp-proton-details .bpp-kv-value {
+  flex-wrap: wrap;
+}
+.bpp-proton-details .bpp-badge {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--bpp-badge-height);
+}
+
 .bpp-history-overview {
   container-type: inline-size;
 }
@@ -596,6 +615,14 @@ a.bpp-credit-name:hover {
   flex: none;
   color: var(--bpp-text-3);
   font-size: var(--bpp-type-caption);
+}
+html[data-bpp-platform='linux'] .bpp-credit-item {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+html[data-bpp-platform='linux'] .bpp-credit-name {
+  white-space: normal;
 }
 .bpp-panel-summary {
   display: flex;

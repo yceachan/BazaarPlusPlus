@@ -34,7 +34,7 @@ just mod::fetch macos online      # Windows 用 windows
 
 - 显式 `-p:ManagedPath`（或 `config.toml` `[machine]` 的 `BPP_MANAGED_PATH`）绕过锁解析，但只是换一种取包方式，不是换一套程序集：`mod::check` 里的 `lock-check` 对 `BPP_MANAGED_PATH`（未设时为 `ManagedPath.props` 解析出的目录）核对，版本串被某个锁条目记录而 sha256 不一致即失败，不被任何条目记录只告警，只写在命令行上的 `-p:ManagedPath` 不经过这项核对；`release::prepare` 则直接拒绝不对应任何锁条目的目录。
 - 锁条目为空时 `mod::lock-check` 和 `release::check` 只告警；构建仍须解析所选渠道的锁条目，不会借用其他渠道的条目。
-- Linux 没有本机 Steam 安装，`ManagedPath.props` 默认取 macos 锁条目。云端 Claude session 由 `.claude/hooks/session-start.sh` 在启动时执行 `just mod::fetch macos online`，凭据来自云端环境变量 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`；只编译 macOS 这一份程序集，Windows 程序集上的差异仍由 CI 的 Windows lane 发现。
+- Linux 上 `ManagedPath.props` 默认取 macos 锁条目供云端源码检查。云端 Claude session 由 `.claude/hooks/session-start.sh` 在启动时执行 `just mod::fetch macos online`，凭据来自云端环境变量 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`；Windows 实机开发见 [Fedora / Steam Proton](#fedora--steam-proton)。
 - installer 的 Rust 代码在 Linux 上也能编译并跑 `installer::check`、`installer::test`，前提是装好 [Tauri 的 Linux 系统依赖](https://tauri.app/start/prerequisites/)（云端由环境的 setup script 安装）。只在 macOS 或 Windows 上用到的代码要按平台加 `cfg`，否则 Linux 上的 Clippy 会报未使用；靠文件权限位制造失败的测试在 root 下用 `test_support::permission_bits_are_bypassed` 跳过。macOS 与 Windows 的实际行为仍由 CI 的对应 lane 验证。
 - 锁只通过 PR 推进。桌面条目由 `.github/workflows/steam-snapshot-watch.yml` 自动采集，它定时按渠道比较 Steam buildid 和锁，有实际变化时开 PR 并把 Mod 检查结果写进正文，由人合并。手动采集用 `just mod::steam-capture <platform> <channel>`，不需要本机安装游戏（[ADR 0004](adr/0004-snapshot-lock.md)）。没有 Steam 登录时，在挂了对应 Steam 分支的机器上 `just mod::snapshot`。两种方式都要再 `just mod::publish <platform> <channel>` 上传私有存储，然后提交锁文件。
 - Steam 凭据由操作员提供，存在配置目录的 `keys/`：`just mod::steam-login` 在终端登录并写入 `steam-snapshot-login.json`；`steam-beta-passwords.json` 是一个 JSON 对象，键是 Steam 分支名，值是访问代码。`just secrets-sync` 把它们写入 `steam` GitHub Environment，这个 Environment 只允许 `master` 部署。任务报告登录或访问代码被拒绝时，更新对应文件并重新同步。
@@ -77,6 +77,45 @@ Windows 在 Git Bash 中执行 just，`bash`、`just` 和语言工具链都要�
 ```bash
 just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 ```
+
+### Fedora / Steam Proton
+
+> 社区维护分支跟随官方 `master`。Fedora 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。共享 Mod 改动依旧走桌面和 Android 各自的验证入口。
+
+1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。每次同步都在干净的社区维护分支执行 `git fetch upstream master`、`git rebase upstream/master`，继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游 Windows、macOS 和 Android 的发布流程见[产品发布](release.md)。
+2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，运行 `just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，RPM 构建和社区发布见 [Proton RPM 打包](../bazaarplusplus-installer/docs/release.md#proton-prototype-rpm)。
+3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Fedora 可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的 RPM。修改原生组件时，仍由 Windows 的构建流程生成对应 Payload。
+
+```bash
+game='/absolute/path/to/The Bazaar'
+managed="$game/TheBazaar_Data/Managed"
+
+bun -e '
+  import { managedDirectoryDigest } from "./release/game-assembly-snapshot.ts";
+  import { readGameLibsLock } from "./release/snapshot-lock.ts";
+  const entry = readGameLibsLock(process.cwd()).entries["windows-online"];
+  if (managedDirectoryDigest(process.argv[1]) !== entry?.sha256) {
+    throw new Error("本机游戏程序集与 windows-online 不一致");
+  }
+' "$managed"
+
+just mod::build -p:BppSnapshotPlatform=windows -p:BppPayloadPlatform=windows "-p:ManagedPath=$managed"
+```
+
+游戏退出后，在已用社区 RPM 装好 BPP 的测试目录部署。下面的命令从仓库根目录执行，`game` 和 `managed` 沿用上一步的值。
+
+```bash
+(
+  cd bazaarplusplus-mod
+  dotnet build src/BazaarPlusPlus/BazaarPlusPlus.csproj \
+    -p:BppSnapshotPlatform=windows -p:BppPayloadPlatform=windows \
+    "-p:ManagedPath=$managed" -p:BppDeployToGame=true "-p:GamePath=$game"
+)
+```
+
+新 RPM 的 Fedora 真机验收覆盖 Steam 库识别、BepInEx 加载、SQLite 读写、运行中拒绝改写、退出后修复，以及卸载后原版启动和 Data Root 保留。Steam 更新后按[游戏代码身份规则](adr/0016-one-game-compatibility-rule.md)判断是否需要适配。
+
+社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。依赖 Windows 游戏程序集的检查在 Fedora 上按上面的 `windows-online` 校验准备 `Managed/`，再把构建命令的相同属性传给 `just mod::test`。
 
 ## 依赖更新与云端检查
 

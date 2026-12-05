@@ -1,0 +1,31 @@
+name: Community / Mod checks
+
+on:
+  pull_request:
+  push:
+    branches: [master, codex/linux-proton-rpm]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mod-core:
+    if: github.repository == 'yceachan/BazaarPlusPlus'
+    name: Mod Core and game data contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: bazaarplusplus-mod/global.json
+      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
+        with:
+          tool: just@1.58.0
+      - run: just mod::test-core --without-android-host

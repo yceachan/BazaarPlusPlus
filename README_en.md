@@ -1,81 +1,37 @@
-<div align="center">
+# BazaarPlusPlus · Fedora / Steam Proton
 
-<img src="bazaarplusplus-installer/src-tauri/icons/icon.png" alt="BazaarPlusPlus" width="128" height="128" />
+[中文](README.md) · [Upstream BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-# BazaarPlusPlus
+![Version](https://img.shields.io/badge/version-6.5.1-6dd9a0?style=flat-square)
 
-**Born of Passion** · An in-game mod for [_The Bazaar_](https://www.playthebazaar.com) on Windows, macOS, and Android
+This community fork maintains an x86-64 Fedora RPM for running *The Bazaar* through Steam Proton. It uses the upstream mod, online services, and [data upload policy](https://github.com/BazaarPlusPlus/BazaarPlusPlus/blob/master/README_en.md#features).
 
-[中文](README.md) · [Website](https://bazaarplusplus.com) · [Download](https://bazaarplusplus.com/download?lang=en) · [Tutorial](https://bazaarplusplus.com/tutorial?lang=en) · [Release Notes](https://github.com/BazaarPlusPlus/BazaarPlusPlus/releases) · [Ko-fi](https://ko-fi.com/cauyxy)
+## Linux port
 
-[![Version](https://img.shields.io/badge/version-6.7.1-6dd9a0?style=flat-square)](https://bazaarplusplus.com)
-[![License](https://img.shields.io/badge/license-MIT-e8c87a?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Android-c1875a?style=flat-square)](https://bazaarplusplus.com/download?lang=en)
+The Tauri installer runs natively on Fedora. Steam Proton runs the game and its Windows mod. The installer finds the Steam library and installs the upstream Windows Payload, including BepInEx, the BPP plugin, and its dependencies. The Steam launch option below allows Proton to load the bundled `winhttp.dll`.
 
-</div>
+The fork checks the upstream Windows release version, installer SHA-256, and current Steam game assemblies before extracting the Payload and building the RPM. Testing on Fedora covers installation and Proton launch. Features that use Windows APIs, such as replay recording, need separate checks.
 
----
+## Install
 
-BazaarPlusPlus leaves game balance alone and adds information and records: a card collection browser, ten-win build recommendations, run history with combat replays, enchant and upgrade previews, a combat status bar, and more.
+1. Download the RPM from Community Releases and install it with `sudo dnf install ./filename.rpm`.
+2. Close the game, search for `bpp` in the application menu, and open **BazaarPlusPlus Proton**. Confirm the Steam game directory and select **Install**.
+3. In the Steam Library, open **The Bazaar → Properties → General → Launch Options** and add the line below. Merge it with any existing options and keep one `%command%`.
 
-## Download and Install
+   ```text
+   WINEDLLOVERRIDES="winhttp.dll=n,b" %command%
+   ```
 
-Get the package for your platform from the [download page](https://bazaarplusplus.com/download?lang=en); step-by-step instructions are in the [tutorial](https://bazaarplusplus.com/tutorial?lang=en).
+Launch from the Steam Library or from the installer. The **Card Collection** button on the game's main menu confirms the mod has loaded.
 
-- **Windows / macOS**: close the game, run the installer, then launch the game once. The **Card Collection** button on the main menu means it worked. The installer also repairs, uninstalls, and updates.
-- **Android (experimental)**: install the official _The Bazaar_ first, then the BazaarPlusPlus APK (arm64, Android 11+), and start the game from BazaarPlusPlus. Feedback: [Issues](https://github.com/BazaarPlusPlus/BazaarPlusPlus/issues) or QQ group 1083470305.
-- **Linux / Steam Proton (unofficial community build)**: community-maintained at [yceachan/BazaarPlusPlus](https://github.com/yceachan/BazaarPlusPlus/releases). Report problems on that fork's [Issues](https://github.com/yceachan/BazaarPlusPlus/issues).
+## Maintenance
 
-## Features
+The community branch follows upstream `master`. Maintainers review upstream commits, desktop releases, and Steam game compatibility every Friday evening and check each new Windows or macOS release for compatibility changes. Dot is planned to deliver the weekly digest and release reminders. When a new Windows Payload matches the current Steam game version, maintainers test and publish a Fedora RPM.
 
-Desktop includes Windows and macOS. ✅ supported　◐ partial　— not available
+[Development and testing](docs/development.md#fedora--steam-proton) · [RPM packaging and release](bazaarplusplus-installer/docs/release.md#proton-prototype-rpm)
 
-| Feature                                           | Desktop |            Android             |
-| ------------------------------------------------- | :-----: | :----------------------------: |
-| Card collection and ten-win build recommendations |   ✅    |               ✅               |
-| Run history, favorites, and notes                 |   ✅    |               ✅               |
-| Combat replays and Ghost Battles                  |   ✅    |               ✅               |
-| Combat status bar and speed controls              |   ✅    |               ✅               |
-| Enchant, upgrade, and detailed previews           |   ✅    | ◐ controls and content differ  |
-| In-run voice subtitles                            |   ✅    |               ✅               |
-| Replay recording                                  |   ✅    |               —                |
-| Automatic end-of-run screenshots                  |   ✅    | ◐ only with BazaarDB upload on |
-| OBS stream overlay                                |   ✅    |               —                |
-
-- **Background upload & website**: runs and replays upload outside active runs to power Ghost Battles and the website's [hero statistics](https://bazaarplusplus.com/heroes?lang=en); the website also hosts the [game codex](https://bazaarplusplus.com/codex?lang=en). Battle data with account IDs and display names removed may be kept longer for analysis and research.
-- **BPP Account & reviews**: once bound, view your ranked runs uploaded in the last 8 days, inspect encounter-choice reviews, and optionally create 30-day public share links; runs expire with the uploaded data, while earned titles and achievements are kept permanently.
-- See the [tutorial](https://bazaarplusplus.com/tutorial?lang=en) for the full feature list and platform differences.
-
-## Development
-
-| Directory                                                | Contents                                                                                                                                                                                                         |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`bazaarplusplus-mod/`](bazaarplusplus-mod/)             | The in-game mod: shared Core, desktop BepInEx Host, Android LemonLoader Host                                                                                                                                     |
-| [`bazaarplusplus-installer/`](bazaarplusplus-installer/) | Desktop installer (Tauri 2 + React)                                                                                                                                                                              |
-| [`bazaarplusplus-android/`](bazaarplusplus-android/)     | Android app: launches the official game and loads the mod                                                                                                                                                        |
-| [`bazaarplusplus-server/`](bazaarplusplus-server/)       | Cloudflare Worker: Bundle upload, Ghost discovery, BazaarDB delivery, BPP Accounts, and Records                                                                                                                  |
-| [`bazaarplusplus-bot/`](bazaarplusplus-bot/)             | QQ commands, account bindings, and player report images                                                                                                                                                          |
-| [`bazaarplusplus-analyzer/`](bazaarplusplus-analyzer/)   | Turns Bundles into hero and build snapshots                                                                                                                                                                      |
-| [`bazaarplusplus-site/`](bazaarplusplus-site/)           | [Website](https://bazaarplusplus.com) (downloads, codex, hero statistics, and cloud records)                                                                                                                     |
-| Shared packages & release                                | UI kit ([`packages/ui/`](packages/ui/), [`bazaarplusplus-ui-docs/`](bazaarplusplus-ui-docs/)), run projection ([`packages/runs/`](packages/runs/)), design tokens ([`design/`](design/)), version and release ([`VERSION`](VERSION), [`release/`](release/)) |
-
-```bash
-just setup    # Local config, locked dependencies, Git hooks
-just doctor   # What is still missing on this machine
-just          # Every command, grouped by project
-```
-
-Toolchains, game assemblies, and Android smoke tests are in the [development guide](docs/development.md); releases are in the [product release guide](docs/release.md); visual rules are in the [design guide](docs/design.md) (all three in Chinese). Cross-project terms are in [`GLOSSARY.md`](GLOSSARY.md), cross-project decision records in [`docs/adr/`](docs/adr/), and cross-project conventions in [`AGENTS.md`](AGENTS.md).
-
-> [!IMPORTANT]
-> If you build on top of this project, follow _The Bazaar_ official [Mod Policy](https://www.playthebazaar.com/mod-policy).
-
-## Acknowledgements
-
-Inspired by [BazaarHelper](https://github.com/Duangi/BazaarHelper) and [BazaarPlannerMod](https://github.com/oceanseth/BazaarPlannerMod); data reference [bazaardb.gg](https://bazaardb.gg); built on [BepInEx](https://github.com/BepInEx/BepInEx), [LemonLoader](https://github.com/LemonLoader) (built on [MelonLoader](https://github.com/LavaGang/MelonLoader)), [Harmony](https://github.com/pardeike/Harmony), [Tauri](https://tauri.app), [FFmpeg](https://ffmpeg.org), and more.
-
-Thanks to all our [supporters](https://bazaarplusplus.com/support?lang=en). To support continued maintenance, head to [Ko-fi](https://ko-fi.com/cauyxy).
+PRs for DEB and other package formats are welcome. Contributions follow *The Bazaar*'s [Mod Policy](https://www.playthebazaar.com/mod-policy).
 
 ## License
 
-The source code is licensed under the [MIT License](LICENSE). The `BazaarPlusPlus`, `Bazaar++`, and `BPP` names, logos, and app icons are not covered by MIT; see the [Trademark and Brand Policy](TRADEMARKS.md).
+[MIT](LICENSE)

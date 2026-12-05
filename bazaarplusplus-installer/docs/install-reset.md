@@ -36,7 +36,7 @@ If macOS reports “Operation not permitted” while writing inside the game bun
 
 ### Steam Proton on Linux
 
-The prototype targets x86-64 Fedora with RPM Steam. The installer resolves the Steam library using `candidate_steam_paths` and `get_game_path_from_vdf` in `src-tauri/src/services/detect/steam.rs`. It installs the Windows Payload and opens the game's Steam entry. In the game's Steam properties, add the DLL override shown on the Install page, preserving any existing settings and a single `%command%`. Steam owns this setting across install, repair, and uninstall.
+See the [Fedora installation guide](../../README.md#安装) for the application menu entry and initial Steam setup. The installer resolves the Steam library using `candidate_steam_paths` and `get_game_path_from_vdf` in `src-tauri/src/services/detect/steam.rs`, then installs the Windows Payload. Steam owns the launch options across install, repair, and uninstall.
 
 ## macOS Trampoline Invariant
 
