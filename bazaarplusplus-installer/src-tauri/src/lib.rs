@@ -79,6 +79,14 @@ pub fn run() {
             crate::main_window::handle_page_load(webview, payload);
         })
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            {
+                let window = app
+                    .get_webview_window("main")
+                    .ok_or_else(|| std::io::Error::other("main window is unavailable"))?;
+                window.set_title(&app.package_info().name)?;
+            }
+
             #[cfg(target_os = "windows")]
             {
                 let window = app

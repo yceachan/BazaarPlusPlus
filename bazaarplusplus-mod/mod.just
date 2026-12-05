@@ -28,7 +28,7 @@ test *args:
 test-performance *args:
     bun scripts/test.ts test-performance "$@"
 
-# Run the suites that need no Managed snapshot (Linux too; needs the android publisher fetch); [-p:Name=Value ...].
+# Run Core tests (Linux too), using the Android publisher snapshot unless --without-android-host is passed first.
 test-core *args:
     bun scripts/test.ts test-core "$@"
 

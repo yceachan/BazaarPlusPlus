@@ -232,6 +232,9 @@ html[data-bpp-platform='windows'] .bpp-header {
   flex: 1;
   grid-template-columns: 72px minmax(0, 1fr);
 }
+html[data-bpp-platform='linux'] .bpp-shell-body {
+  grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+}
 .bpp-nav {
   display: flex;
   min-height: 0;
@@ -261,6 +264,11 @@ html[data-bpp-platform='windows'] .bpp-header {
   transition:
     background var(--bpp-t-fast) var(--bpp-ease),
     color var(--bpp-t-fast) var(--bpp-ease);
+}
+html[data-bpp-platform='linux'] .bpp-rail-item {
+  width: auto;
+  min-width: 60px;
+  padding-inline: 6px;
 }
 .bpp-rail-item svg {
   width: 22px;

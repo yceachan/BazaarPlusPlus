@@ -60,6 +60,14 @@ app:
     (cd .. && bun install --frozen-lockfile)
     bun run tauri dev
 
+# Stage the verified upstream Windows Payload for Fedora development or packaging.
+proton-prepare:
+    bun scripts/proton-payload.ts
+
+# Build the Fedora x86-64 RPM with the verified Windows Payload.
+proton-rpm: proton-prepare
+    bun run tauri build --bundles rpm -- --locked
+
 # Format installer sources in place.
 fmt:
     bun run format
