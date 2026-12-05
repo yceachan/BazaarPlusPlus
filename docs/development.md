@@ -115,7 +115,7 @@ just mod::build -p:BppSnapshotPlatform=windows -p:BppPayloadPlatform=windows "-p
 
 新 RPM 的 Fedora 真机验收覆盖 Steam 库识别、BepInEx 加载、SQLite 读写、运行中拒绝改写、退出后修复，以及卸载后原版启动和 Data Root 保留。Steam 更新后按[游戏代码身份规则](adr/0016-one-game-compatibility-rule.md)判断是否需要适配。
 
-社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。依赖 Windows 游戏程序集的检查在 Fedora 上按上面的 `windows-online` 校验准备 `Managed/`，再把构建命令的相同属性传给 `just mod::test`。
+社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。未配置私有快照账户的 fork 跳过依赖私有快照的 Mod 检查，Windows 和 macOS 安装器检查仍按改动范围执行。依赖 Windows 游戏程序集的检查在 Fedora 上按上面的 `windows-online` 校验准备 `Managed/`，再把构建命令的相同属性传给 `just mod::test`。
 
 ## 依赖更新与云端检查
 

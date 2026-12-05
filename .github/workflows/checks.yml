@@ -53,6 +53,7 @@ jobs:
       mod-macos: ${{ steps.scope.outputs.mod-macos }}
       mod-windows: ${{ steps.scope.outputs.mod-windows }}
       mod-android: ${{ steps.scope.outputs.mod-android }}
+      private-mod-checks: ${{ !github.event.repository.fork || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
       android: ${{ steps.scope.outputs.android }}
       macos-icon: ${{ steps.scope.outputs.macos-icon }}
       plan: ${{ steps.scope.outputs.plan }}
@@ -342,7 +343,7 @@ jobs:
     name: Mod (macos-26)
     needs: classify
     # Fork PRs have no private snapshots; summary records the explicit exception.
-    if: needs.classify.outputs.mod-macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.classify.outputs.mod-macos == 'true' && needs.classify.outputs.private-mod-checks == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -402,7 +403,7 @@ jobs:
   mod-windows:
     name: Mod (windows-latest)
     needs: classify
-    if: needs.classify.outputs.mod-windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.classify.outputs.mod-windows == 'true' && needs.classify.outputs.private-mod-checks == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -417,7 +418,7 @@ jobs:
   mod-android:
     name: Mod (android, ubuntu-latest)
     needs: classify
-    if: needs.classify.outputs.mod-android == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.classify.outputs.mod-android == 'true' && needs.classify.outputs.private-mod-checks == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
