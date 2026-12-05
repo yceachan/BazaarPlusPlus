@@ -1,10 +1,12 @@
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { buttonClassName } from '@bazaarplusplus/ui';
+import { hasTauriRuntime } from '../api/runtime';
 import { PageShell } from '../components/ui/PageShell';
 import { ProblemBanner } from '../components/ui/ProblemBanner';
 import { useAppBootstrap } from '../features/about/AppBootstrapProvider';
 import type { AppBootstrapSnapshot } from '../features/about/appBootstrap';
 import { presentAboutProblem } from '../features/about/aboutProblems';
+import { isLinuxPlatform } from '../features/shared/platform';
 import { useI18n } from '../i18n/LocaleProvider';
 import type { MessageKey } from '../i18n/messages';
 import type { AppBootstrap, AppCredit } from '../types/backend';
@@ -105,6 +107,11 @@ function AboutBootstrapContent({ bootstrap }: { bootstrap: AppBootstrap }) {
           </span>
           <span />
         </div>
+        {hasTauriRuntime() && isLinuxPlatform() && (
+          <p className="bpp-selectable m-0 border-t border-bpp-line px-4 py-3 text-bpp-caption text-bpp-text-2">
+            rpm-contributor : yceachan
+          </p>
+        )}
       </section>
 
       <section className="flex flex-col gap-2">

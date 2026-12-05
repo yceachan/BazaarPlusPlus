@@ -72,6 +72,14 @@ pub fn run() {
         .manage(TrayMenuState::default())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            {
+                let window = app
+                    .get_webview_window("main")
+                    .ok_or_else(|| std::io::Error::other("main window is unavailable"))?;
+                window.set_title(&app.package_info().name)?;
+            }
+
             #[cfg(target_os = "windows")]
             {
                 let window = app

@@ -29,7 +29,9 @@ On macOS, producer inputs are arm64, deployment target 12.0, system-linked, ABI-
 
 ### Proton prototype RPM
 
-The local Fedora build reuses the published Windows Payload. Use the Windows Platform Release Manifest to check the game's `Managed/` digest and the installer download's SHA-256. Extract `BepInExSource/BepInEx.zip` into `src-tauri/resources/BepInExSource/windows/BepInEx.zip`, then run `bun run tauri build --bundles rpm` from the installer project with the locked workspace dependencies installed. The Linux Tauri configuration bundles the archive and produces an RPM for manual installation and updates.
+The community build runs on x86-64 Fedora with the [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux), the Fedora `7zip` and `rpm` packages, and the locked workspace toolchains. From the repository root, run `bun install --frozen-lockfile`, `just installer::check`, and `just installer::proton-rpm`. The last command uses `proton-prepare` to verify the published Windows installer before staging its Payload as a Linux resource. The Windows Platform Release Manifest must match `VERSION`, the Steam Game Status, and the `windows-online` snapshot. The download size and SHA-256 identify the exact installer bytes. A version or digest mismatch means the checkout, game status, and upstream release need to converge before packaging.
+
+Tauri writes the RPM to `src-tauri/target/release/bundle/rpm/`. Run `rpm -K --nosignature <file.rpm>`, record the digest with `sha256sum <file.rpm>`, and follow the [Fedora acceptance checks](../../docs/development.md#fedora--steam-proton). Publish the verified RPM and digest in the community fork's Releases, using `rpm-v<VERSION>` at the tested commit. Community tags use that prefix so upstream's `v*` release trigger remains reserved for the official Product Release.
 
 ## Artifact And Upload Contract
 
