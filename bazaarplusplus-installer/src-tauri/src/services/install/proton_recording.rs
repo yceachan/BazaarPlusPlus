@@ -365,12 +365,14 @@ fn record(
             Ok(())
         });
         let result = (|| -> io::Result<u64> {
-            let mut header = [0u8; 12];
+            let mut frame_index = [0u8; 8];
+            let mut frame_count = [0u8; 4];
             let mut next = 0;
             loop {
-                reader.read_exact(&mut header)?;
-                let first = u64::from_le_bytes(header[..8].try_into().unwrap());
-                let count = u32::from_le_bytes(header[8..].try_into().unwrap());
+                reader.read_exact(&mut frame_index)?;
+                reader.read_exact(&mut frame_count)?;
+                let first = u64::from_le_bytes(frame_index);
+                let count = u32::from_le_bytes(frame_count);
                 if first == u64::MAX && count == 0 {
                     return Ok(next);
                 }
