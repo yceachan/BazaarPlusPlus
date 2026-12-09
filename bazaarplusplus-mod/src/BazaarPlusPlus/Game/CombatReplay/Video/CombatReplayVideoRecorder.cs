@@ -586,6 +586,7 @@ internal sealed class CombatReplayVideoRecorder : MonoBehaviour
                         "stage",
                         _playbackTimingRecorded ? "playback_recorded" : "playback_unrecorded"
                     ),
+                    ("render_frame_mean_us", timing.MeanMicroseconds),
                     ("render_frame_p50_us", timing.P50Microseconds),
                     ("render_frame_p95_us", timing.P95Microseconds),
                     ("render_frame_p99_us", timing.P99Microseconds),

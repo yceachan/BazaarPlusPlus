@@ -72,6 +72,8 @@ struct IUnityGraphicsD3D11 : IUnityInterface
 namespace
 {
 constexpr int kSlotCount = 8;
+// The host drains staging asynchronously, including while NVENC starts accepting frames.
+constexpr int kNv12ReadbackSlotCount = 12;
 constexpr LONGLONG kTicksPerSecond = 10'000'000;
 constexpr unsigned long long kD3D11GuidHigh = 0xAAB37EF87A87D748ULL;
 constexpr unsigned long long kD3D11GuidLow = 0xBF76967F07EFB177ULL;
@@ -773,7 +775,7 @@ bool InitializeNv12Compute(Encoder *encoder, int width, int height)
     view.Buffer.NumElements = frameBytes / 4;
     view.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
 
-    encoder->slots.resize(kSlotCount);
+    encoder->slots.resize(kNv12ReadbackSlotCount);
     for (auto &slot : encoder->slots)
     {
         if (FAILED(result))
