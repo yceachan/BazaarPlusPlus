@@ -12,6 +12,9 @@
     "linux": {
       "rpm": {
         "desktopTemplate": "bpp-proton.desktop"
+      },
+      "deb": {
+        "desktopTemplate": "bpp-proton.desktop"
       }
     },
     "resources": {

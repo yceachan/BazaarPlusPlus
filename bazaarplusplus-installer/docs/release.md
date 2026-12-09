@@ -33,6 +33,10 @@ The community build runs on x86-64 Fedora with the [Tauri system dependencies](h
 
 Tauri writes the RPM to `src-tauri/target/release/bundle/rpm/`. Run `rpm -K --nosignature <file.rpm>`, record the digest with `sha256sum <file.rpm>`, and follow the [Fedora acceptance checks](../../docs/development.md#fedora--steam-proton). Publish the verified RPM and digest in the community fork's Releases, using `rpm-v<VERSION>` at the tested commit. Community tags use that prefix so upstream's `v*` release trigger remains reserved for the official Product Release.
 
+### Proton prototype DEB
+
+Debian-family x86-64 hosts package the same verified Payload with Tauri's `deb` bundle. From the repository root, run `bun install --frozen-lockfile`, `just installer::check`, and `just installer::proton-deb`, which reuses `proton-prepare` before `tauri build --bundles deb`. The [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux), `7zip` and the locked workspace toolchains are required, plus `dpkg-deb` for verification. Tauri writes the DEB to `src-tauri/target/release/bundle/deb/`. Run `dpkg-deb --info <file.deb>`, record the digest with `sha256sum <file.deb>`, and follow the [Fedora acceptance checks](../../docs/development.md#fedora--steam-proton) after installing on Steam. Community tags use a `deb-v<VERSION>` prefix so upstream's `v*` release trigger remains reserved for the official Product Release.
+
 ## Artifact And Upload Contract
 
 `createArtifactManifest` in `../release/artifact-manifest.ts` is called by the product coordinator only after packaging and source/Git revalidation. It records one complete installer/updater pair and the signed Managed Payload zip for every desktop release, the sealed Payload receipt, Git identity, sizes, hashes and signature content. Failed builds remove the previous receipt; there is no standalone command to create a receipt for leftover bundles.
