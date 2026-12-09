@@ -116,12 +116,12 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
             {
                 var sourceTexture = _captureRenderTexture?.GetNativeTexturePtr() ?? IntPtr.Zero;
                 _windowsEncoder.Start(sourceTexture);
-                _windowsCommandBuffer = new CommandBuffer
+                _windowsCommandBuffer = new CommandBuffer { name = "BPP Replay D3D11 Submit" };
+                if (backend == ReplayVideoBackend.WindowsNative)
                 {
-                    name = "BPP Replay D3D11 Media Foundation Submit",
-                };
-                _previousMaxQueuedFrames = QualitySettings.maxQueuedFrames;
-                QualitySettings.maxQueuedFrames = Math.Max(3, _previousMaxQueuedFrames.Value);
+                    _previousMaxQueuedFrames = QualitySettings.maxQueuedFrames;
+                    QualitySettings.maxQueuedFrames = Math.Max(3, _previousMaxQueuedFrames.Value);
+                }
                 _frameTarget = new WindowsFrameTarget(
                     _windowsEncoder,
                     _windowsCommandBuffer,

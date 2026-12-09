@@ -19,6 +19,9 @@ internal sealed class ReplayVideoCopyTimingAccumulator
         _samples = new long[capacity];
     }
 
+    internal long MeanMicroseconds =>
+        _count == 0 ? 0 : (long)Math.Round(_samples.Take(_count).Average());
+
     internal long P50Microseconds => PercentileMicroseconds(0.50d);
 
     internal long P95Microseconds => PercentileMicroseconds(0.95d);
@@ -62,6 +65,8 @@ internal sealed class ReplayVideoCopyTimingAccumulator
         if (capacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(capacity));
     }
+
+    internal long MeanMicroseconds => 0;
 
     internal long P50Microseconds => 0;
 

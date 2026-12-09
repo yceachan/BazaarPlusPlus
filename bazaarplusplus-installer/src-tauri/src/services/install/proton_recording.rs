@@ -4,7 +4,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 
 const ENDPOINT: &str = "BepInEx/tools/replay-encoder.endpoint";
@@ -12,6 +12,8 @@ const RECORD: &str = "--proton-replay-host";
 const WIDTH: usize = 1920;
 const HEIGHT: usize = 1080;
 const FRAME_BYTES: usize = WIDTH * HEIGHT * 3 / 2;
+// Leave up to 400 ms for FFmpeg to open NVENC without blocking the Proton readback worker.
+const ENCODER_QUEUE_DEPTH: usize = 24;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(30);
 const READINESS_TIMEOUT: Duration = Duration::from_millis(250);
 
@@ -350,27 +352,81 @@ fn record(
     );
     let mut input = encoder.0.stdin.take().ok_or_else(invalid_request)?;
     writeln!(stream, "ready")?;
-    let mut frame = vec![0u8; FRAME_BYTES];
-    let mut header = [0u8; 12];
-    let mut next = 0;
-    loop {
-        reader.read_exact(&mut header)?;
-        let first = u64::from_le_bytes(header[..8].try_into().unwrap());
-        let count = u32::from_le_bytes(header[8..].try_into().unwrap());
-        if first == u64::MAX && count == 0 {
-            break;
+    let (frames, queued) = mpsc::sync_channel::<(Vec<u8>, u64)>(ENCODER_QUEUE_DEPTH);
+    let (recycle, buffers) = mpsc::sync_channel(ENCODER_QUEUE_DEPTH + 2);
+    let next = std::thread::scope(|scope| {
+        let writer = scope.spawn(move || -> io::Result<()> {
+            for (frame, copies) in queued {
+                for _ in 0..copies {
+                    input.write_all(&frame)?;
+                }
+                let _ = recycle.try_send(frame);
+            }
+            Ok(())
+        });
+        let result = (|| -> io::Result<u64> {
+            let mut header = [0u8; 12];
+            let mut next = 0;
+            loop {
+                reader.read_exact(&mut header)?;
+                let first = u64::from_le_bytes(header[..8].try_into().unwrap());
+                let count = u32::from_le_bytes(header[8..].try_into().unwrap());
+                if first == u64::MAX && count == 0 {
+                    return Ok(next);
+                }
+                if first < next || first - next > 600 || !(1..=600).contains(&count) {
+                    return Err(invalid_request());
+                }
+                let mut frame = buffers
+                    .try_recv()
+                    .unwrap_or_else(|_| vec![0u8; FRAME_BYTES]);
+                reader.read_exact(&mut frame)?;
+                let end = first + u64::from(count);
+                let deadline = Instant::now() + FRAME_TIMEOUT;
+                let mut packet = (frame, end - next);
+                loop {
+                    match frames.try_send(packet) {
+                        Ok(()) => break,
+                        Err(mpsc::TrySendError::Full(pending)) if Instant::now() < deadline => {
+                            packet = pending;
+                            std::thread::sleep(Duration::from_millis(1));
+                        }
+                        Err(mpsc::TrySendError::Full(_)) => {
+                            return Err(io::Error::new(
+                                io::ErrorKind::TimedOut,
+                                "NVENC input is full",
+                            ));
+                        }
+                        Err(mpsc::TrySendError::Disconnected(_)) => {
+                            return Err(io::Error::other("FFmpeg stopped accepting NV12 frames"));
+                        }
+                    }
+                }
+                next = end;
+            }
+        })();
+        drop(frames);
+        // Killing FFmpeg closes its pipe and releases a pending write.
+        if result.is_err() {
+            let _ = encoder.0.kill();
         }
-        if first < next || first - next > 600 || !(1..=600).contains(&count) {
-            return Err(invalid_request());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !writer.is_finished() {
+            if Instant::now() >= deadline {
+                let _ = encoder.0.kill();
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "NVENC input did not drain",
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(10));
         }
-        reader.read_exact(&mut frame)?;
-        let end = first + u64::from(count);
-        while next < end {
-            input.write_all(&frame)?;
-            next += 1;
-        }
-    }
-    drop(input);
+        let frames = result?;
+        writer
+            .join()
+            .map_err(|_| io::Error::other("NV12 encoder writer panicked"))??;
+        Ok(frames)
+    })?;
     let status = encoder.wait(Duration::from_secs(10))?;
     if next == 0 || !status.success() {
         return Err(io::Error::other(format!(
