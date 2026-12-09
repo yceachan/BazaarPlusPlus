@@ -1,5 +1,6 @@
 #nullable enable
 using System.Runtime.InteropServices;
+using BazaarPlusPlus.GameInterop.Files;
 
 namespace BazaarPlusPlus.Game.CombatReplay.Video;
 
@@ -7,6 +8,7 @@ internal enum VideoEncoderPlatform
 {
     MacOS,
     Windows,
+    Proton,
     Other,
 }
 
@@ -35,6 +37,9 @@ internal sealed class ReplayVideoEncoderProfile
         int fps
     ) => Create("h264_media_foundation", width, height, fps);
 
+    internal static ReplayVideoEncoderProfile Ffmpeg(int width, int height, int fps) =>
+        Create("h264_nvenc", width, height, fps);
+
     private static ReplayVideoEncoderProfile Create(string codec, int width, int height, int fps)
     {
         var targetKbps = CalculateTargetBitrateKbps(width, height, fps);
@@ -46,7 +51,9 @@ internal sealed class ReplayVideoEncoderProfile
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             return VideoEncoderPlatform.MacOS;
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            return VideoEncoderPlatform.Windows;
+            return ProtonRuntime.IsActive
+                ? VideoEncoderPlatform.Proton
+                : VideoEncoderPlatform.Windows;
         return VideoEncoderPlatform.Other;
     }
 

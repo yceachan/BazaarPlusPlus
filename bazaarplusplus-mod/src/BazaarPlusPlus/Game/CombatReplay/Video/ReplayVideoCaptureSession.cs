@@ -59,27 +59,12 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
 
         EnsureOutputDirectory();
         var backend = ReplayVideoBackendPolicy.Current;
-        if (backend == ReplayVideoBackend.WindowsNative)
+        if (backend is ReplayVideoBackend.WindowsNative or ReplayVideoBackend.ProtonFfmpeg)
         {
-            _captureRenderTexture = new RenderTexture(
-                _request.Width,
-                _request.Height,
-                depth: 0,
-                format: RenderTextureFormat.ARGB32
-            )
-            {
-                name = "BPP_CombatReplayVideoCapture",
-                useMipMap = false,
-                autoGenerateMips = false,
-            };
-            if (!_captureRenderTexture.Create())
-            {
-                UnityEngine.Object.Destroy(_captureRenderTexture);
-                _captureRenderTexture = null;
-                throw new InvalidOperationException(
-                    $"Failed to create RenderTexture {_request.Width}x{_request.Height} for replay video capture."
-                );
-            }
+            _captureRenderTexture = CreateCaptureTexture(
+                _request.SourceWidth,
+                _request.SourceHeight
+            );
         }
 
         _frameByteLength = _request.BufferPlan.FrameByteLength;
@@ -96,7 +81,7 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
             );
             _encoder = _metalEncoder;
         }
-        else if (backend == ReplayVideoBackend.WindowsNative)
+        else if (backend is ReplayVideoBackend.WindowsNative or ReplayVideoBackend.ProtonFfmpeg)
         {
             _windowsEncoder = new WindowsMediaFoundationVideoEncoder(
                 _request.VideoId,
@@ -104,13 +89,14 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
                 _request.Width,
                 _request.Height,
                 _request.Fps,
-                _request.EncoderProfile.TargetBitrateKbps
+                _request.EncoderProfile.TargetBitrateKbps,
+                proton: backend == ReplayVideoBackend.ProtonFfmpeg
             );
             _encoder = _windowsEncoder;
         }
-        else
+        else if (backend == ReplayVideoBackend.Unsupported)
             throw new PlatformNotSupportedException(
-                "Replay video recording supports macOS and Windows."
+                "Replay video recording supports macOS, Windows and Proton."
             );
 
         try
@@ -150,7 +136,7 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
             ReleaseMetalCommandBuffer();
             ReleaseWindowsCommandBuffer();
             RestoreMetalCaptureScheduling();
-            _encoder.Dispose();
+            _encoder?.Dispose();
             _encoder = null;
             _metalEncoder = null;
             _windowsEncoder = null;
@@ -160,6 +146,11 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
 
         _started = true;
         _startedTimestamp = Stopwatch.GetTimestamp();
+        var nativeSlots = _metalEncoder?.SlotCount ?? _windowsEncoder?.SlotCount ?? 0;
+        var poolCapacity = nativeSlots > 0 ? nativeSlots : _request.BufferPlan.PoolCapacity;
+        var frameBytes =
+            nativeSlots > 0 ? (long)_request.Width * _request.Height * 3 / 2 : _frameByteLength;
+        var poolPayloadBytes = frameBytes * poolCapacity;
 
         BppLog.DebugEvent(
             new BppLogEvent(
@@ -181,19 +172,13 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
                     ("output_path", _request.OutputFilePath),
                     ("codec", _request.EncoderProfile.Codec),
                     ("rate_control", _request.EncoderProfile.RateControlSummary),
-                    ("frame_bytes", CalculateNv12FrameBytes(_request.Width, _request.Height)),
-                    ("pool_capacity", _metalEncoder?.SlotCount ?? _windowsEncoder?.SlotCount ?? 0),
-                    ("queue_capacity", _metalEncoder?.SlotCount ?? _windowsEncoder?.SlotCount ?? 0),
-                    (
-                        "pool_payload_bytes",
-                        (long)(_metalEncoder?.SlotCount ?? _windowsEncoder?.SlotCount ?? 0)
-                            * CalculateNv12FrameBytes(_request.Width, _request.Height)
-                    ),
+                    ("frame_bytes", frameBytes),
+                    ("pool_capacity", poolCapacity),
+                    ("queue_capacity", poolCapacity),
+                    ("pool_payload_bytes", poolPayloadBytes),
                     (
                         "pool_budget_exceeded",
-                        (long)(_metalEncoder?.SlotCount ?? _windowsEncoder?.SlotCount ?? 0)
-                            * CalculateNv12FrameBytes(_request.Width, _request.Height)
-                            > ReplayVideoBufferPlan.DefaultPoolBudgetBytes
+                        poolPayloadBytes > ReplayVideoBufferPlan.DefaultPoolBudgetBytes
                     ),
                     ("cfr_copy_p95_us", 0),
                     ("staging_buffer_bytes", 0),
@@ -297,6 +282,7 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
             );
             _metalEncoder = null;
             _windowsEncoder = null;
+            _frameTarget = null;
             return _finalizeDrain;
         }
     }
@@ -345,8 +331,22 @@ internal sealed class ReplayVideoCaptureSession : IDisposable
         _previousMaxQueuedFrames = null;
     }
 
-    private static long CalculateNv12FrameBytes(int width, int height) =>
-        checked((long)width * height * 3 / 2);
+    private static RenderTexture CreateCaptureTexture(int width, int height)
+    {
+        var texture = new RenderTexture(width, height, depth: 0, format: RenderTextureFormat.ARGB32)
+        {
+            name = "BPP_CombatReplayVideoCapture",
+            useMipMap = false,
+            autoGenerateMips = false,
+        };
+        if (texture.Create())
+            return texture;
+
+        UnityEngine.Object.Destroy(texture);
+        throw new InvalidOperationException(
+            $"Failed to create {width}x{height} replay capture texture."
+        );
+    }
 
     private void LogMetalCaptureStats()
     {

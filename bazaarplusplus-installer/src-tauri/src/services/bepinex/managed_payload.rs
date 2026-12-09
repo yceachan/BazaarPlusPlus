@@ -27,6 +27,12 @@ impl ProductVersion {
 }
 
 pub(crate) fn installed_version_is_current(installed: &str, bundled: &str) -> bool {
+    #[cfg(target_os = "linux")]
+    if bundled.contains(".prod.proton.")
+        && ProductVersion::parse(installed) == ProductVersion::parse(bundled)
+    {
+        return installed == bundled;
+    }
     match (
         ProductVersion::parse(installed),
         ProductVersion::parse(bundled),
@@ -406,6 +412,19 @@ pub(super) mod tests {
         ] {
             assert!(ManagedPayloadManifest::parse(&broken).is_err(), "{broken}");
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn community_payload_replaces_the_same_upstream_version() {
+        assert!(!installed_version_is_current(
+            "6.5.1.prod",
+            "6.5.1.prod.proton.0123456789ab"
+        ));
+        assert!(installed_version_is_current(
+            "6.5.1.prod.proton.0123456789ab",
+            "6.5.1.prod.proton.0123456789ab"
+        ));
     }
 
     #[test]

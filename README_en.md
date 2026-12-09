@@ -8,9 +8,9 @@ This community fork maintains an x86-64 Fedora RPM for running *The Bazaar* thro
 
 ## Linux port
 
-The Tauri installer runs natively on Fedora. Steam Proton runs the game and its Windows mod. The installer finds the Steam library and installs the upstream Windows Payload, including BepInEx, the BPP plugin, and its dependencies. The Steam launch option below allows Proton to load the bundled `winhttp.dll`.
+The Tauri installer runs natively on Fedora. Steam Proton runs the game and its Windows mod. The installer finds the Steam library and installs the community BPP plugin with the upstream Windows BepInEx and dependencies. The Steam launch option below allows Proton to load the bundled `winhttp.dll`.
 
-The fork checks the upstream Windows release version, installer SHA-256, and current Steam game assemblies before extracting the Payload and building the RPM. Testing on Fedora covers installation and Proton launch. Features that use Windows APIs, such as replay recording, need separate checks.
+The fork checks the upstream Windows release version, installer SHA-256, and current Steam game assemblies before assembling the community Payload and building the RPM.
 
 ## Install
 
@@ -23,6 +23,10 @@ The fork checks the upstream Windows release version, installer SHA-256, and cur
    ```
 
 Launch from the Steam Library or from the installer. The **Card Collection** button on the game's main menu confirms the mod has loaded.
+
+## Replay recording
+
+See the [Proton replay recording setup](README.md#回放录屏) for the host FFmpeg requirement and output directory.
 
 ## Maintenance
 

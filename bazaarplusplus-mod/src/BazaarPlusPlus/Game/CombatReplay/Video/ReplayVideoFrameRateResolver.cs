@@ -8,10 +8,13 @@ internal static class ReplayVideoFrameRateResolver
     internal static int Resolve()
     {
         // Native desktop encoders require 60 fps even when Unity renders fewer distinct frames.
-        if (ReplayVideoBackendPolicy.Current == ReplayVideoBackend.MacNative)
+        var backend = ReplayVideoBackendPolicy.Current;
+        if (backend == ReplayVideoBackend.MacNative)
             return ReplayVideoCaptureDefaults.MacNativeFps;
-        if (ReplayVideoBackendPolicy.Current == ReplayVideoBackend.WindowsNative)
+        if (backend == ReplayVideoBackend.WindowsNative)
             return ReplayVideoCaptureDefaults.WindowsNativeFps;
+        if (backend == ReplayVideoBackend.ProtonFfmpeg)
+            return ReplayVideoCaptureDefaults.ProtonFps;
 
         try
         {

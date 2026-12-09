@@ -10,9 +10,9 @@
 
 这个模组的 Linux 适配分两层：**安装器在 Fedora 上原生运行，游戏和游戏内模组一起在 Steam Proton 里运行。**
 
-1. **Fedora 安装器。** RPM 安装的是原生 Tauri 启动器，带系统应用菜单入口。它识别 Steam 游戏库，把上游 Windows 版的 BepInEx、BPP 插件和依赖装进游戏目录。启动器里的「启动游戏」也会打开同一个 Steam 游戏条目。 [安装说明](#安装)
-2. **Proton 加载模组。** 在 Steam 里给《The Bazaar》设置一次 `WINEDLLOVERRIDES="winhttp.dll=n,b" %command%`，让 Proton 优先加载 BepInEx 提供的 `winhttp.dll`，再由 BepInEx 加载 BPP。此后可以直接从 Steam 库启动游戏。游戏内继续使用上游的 Windows 插件和在线服务。
-3. **随上游更新。** 社区 fork 跟随上游 `master`。打 RPM 前，先核对官方 Windows 发布版本、安装包 SHA‑256 和当前 Steam 游戏程序集摘要。匹配后再提取 Payload、打包并在 Fedora 验收。日常维护主要集中在安装、Steam 启动和 Proton 兼容性，录像这类依赖 Windows API 的功能要单独实测。
+1. **Fedora 安装器。** RPM 安装的是原生 Tauri 启动器，带系统应用菜单入口。它识别 Steam 游戏库，把社区 BPP 插件和上游 Windows 版的 BepInEx、依赖装进游戏目录。启动器里的「启动游戏」也会打开同一个 Steam 游戏条目。 [安装说明](#安装)
+2. **Proton 加载模组。** 在 Steam 里给《The Bazaar》设置一次 `WINEDLLOVERRIDES="winhttp.dll=n,b" %command%`，让 Proton 优先加载 BepInEx 提供的 `winhttp.dll`，再由 BepInEx 加载 BPP。此后可以直接从 Steam 库启动游戏。游戏内继续使用上游在线服务。
+3. **随上游更新。** 社区 fork 跟随上游 `master`。打 RPM 前，先核对官方 Windows 发布版本、安装包 SHA‑256 和当前 Steam 游戏程序集摘要。匹配后用社区编译的插件组装 Payload、打包并在 Fedora 验收。
 
 ## 安装
 
@@ -27,6 +27,16 @@
 设置完成后，可以从 Steam 库或安装器启动游戏。主菜单出现「卡牌图鉴」即表示模组已加载。
 
 4. 也可以通过启动器直接打开游戏
+
+## 回放录屏
+
+社区版用 Unity 的 D3D11 GPU 转换 NV12，再由 Fedora 主机的 FFmpeg 进行 H.264 硬件编码。需要能运行 `h264_nvenc` 的 Linux FFmpeg 和 NVIDIA 驱动。使用 **BazaarPlusPlus Proton → 启动游戏**，安装器会同时启动录制进程。成品按日期保存到 Linux 视频目录下的 `CombatReplayVideos`，默认是 `~/Videos/CombatReplayVideos`。普通回放无需 FFmpeg。
+
+直接从 Steam 启动游戏时，可先在 Fedora 终端启动主机录制进程。
+
+```sh
+bppinstaller --proton-replay-host "/absolute/path/to/The Bazaar"
+```
 
 ## 维护
 

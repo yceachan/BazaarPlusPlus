@@ -34,6 +34,8 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
     private readonly int _height;
     private readonly int _fps;
     private readonly int _targetBitrateKbps;
+    private readonly bool _proton;
+    private ProtonReplayVideoEncoder? _protonSender;
     private readonly object _nativeSync = new();
     private IntPtr _handle;
     private IntPtr _renderEventFunction;
@@ -50,7 +52,8 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
         int width,
         int height,
         int fps,
-        int targetBitrateKbps
+        int targetBitrateKbps,
+        bool proton = false
     )
     {
         _recordingId = recordingId;
@@ -59,6 +62,7 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
         _height = height;
         _fps = fps;
         _targetBitrateKbps = targetBitrateKbps;
+        _proton = proton;
     }
 
     public bool WriterFailed
@@ -68,6 +72,7 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
             lock (_nativeSync)
             {
                 return _failureReasonCode != ReplayVideoEncoderFailureReasonCode.None
+                    || (_protonSender?.Failed ?? false)
                     || (_handle != IntPtr.Zero && BppMfIsFailed(_handle) != 0);
             }
         }
@@ -117,6 +122,29 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
         }
     }
 
+    internal static bool CanReadNv12(out string? reason)
+    {
+        try
+        {
+            if (BppMfCanReadNv12() != 0)
+            {
+                reason = null;
+                return true;
+            }
+            reason = "The native Proton replay recorder requires Unity's D3D11 renderer.";
+        }
+        catch (Exception ex)
+            when (ex
+                    is DllNotFoundException
+                        or EntryPointNotFoundException
+                        or BadImageFormatException
+            )
+        {
+            reason = ex.Message;
+        }
+        return false;
+    }
+
     internal void Start(IntPtr sourceTexture)
     {
         if (_started)
@@ -134,15 +162,17 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
         if (_renderEventFunction == IntPtr.Zero)
             throw new InvalidOperationException("The native D3D11 render callback is unavailable.");
 
-        var result = BppMfCreate(
-            _outputFilePath,
-            sourceTexture,
-            _width,
-            _height,
-            _fps,
-            checked(_targetBitrateKbps * 1000),
-            out _handle
-        );
+        var result = _proton
+            ? BppMfCreateNv12(sourceTexture, _width, _height, _fps, out _handle)
+            : BppMfCreate(
+                _outputFilePath,
+                sourceTexture,
+                _width,
+                _height,
+                _fps,
+                checked(_targetBitrateKbps * 1000),
+                out _handle
+            );
         if (result != 0 || _handle == IntPtr.Zero)
         {
             var error = ReadNativeError();
@@ -150,7 +180,7 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
                 BppMfDestroy(_handle);
             _handle = IntPtr.Zero;
             throw new InvalidOperationException(
-                $"Could not start the D3D11 Media Foundation encoder ({result}): {error}"
+                $"Could not start the D3D11 replay recorder ({result}): {error}"
             );
         }
 
@@ -159,6 +189,16 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
         {
             throw new InvalidOperationException(
                 $"Native encoder returned invalid slot count {_slotCount}."
+            );
+        }
+        if (_proton)
+        {
+            _protonSender = new ProtonReplayVideoEncoder(
+                _recordingId,
+                _outputFilePath,
+                _targetBitrateKbps,
+                checked((int)((long)_width * _height * 3 / 2)),
+                ReadNv12
             );
         }
         _started = true;
@@ -171,8 +211,8 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
             () =>
                 [
                     ("recording_id", _recordingId, BppLogCorrelationPolicy.Short),
-                    ("stage", "d3d11_mf_started"),
-                    ("encoder_name", ReadEncoderName()),
+                    ("stage", _proton ? "d3d11_nv12_started" : "d3d11_mf_started"),
+                    ("encoder_name", _proton ? "h264_nvenc" : ReadEncoderName()),
                     ("native_frames_written", 0),
                     ("lease_misses", 0),
                     ("enqueue_rejects", 0),
@@ -279,9 +319,22 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
                     : ReplayVideoEncoderCompletionOutcome.Success(ReadNativeError());
 
             var timeoutMs = (int)Math.Max(1, Math.Min(int.MaxValue, timeout.TotalMilliseconds));
-            var succeeded = BppMfFinish(_handle, timeoutMs) != 0;
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var succeeded =
+                BppMfFinish(_handle, _proton ? Math.Min(3000, timeoutMs) : timeoutMs) != 0;
             _finished = true;
             LogStats();
+            if (_protonSender is { } sender)
+            {
+                if (!succeeded && !sender.Failed)
+                    return NativeFailureOutcome();
+
+                var elapsed = TimeSpan.FromSeconds(
+                    (double)(System.Diagnostics.Stopwatch.GetTimestamp() - started)
+                        / System.Diagnostics.Stopwatch.Frequency
+                );
+                return sender.Finish(timeout - elapsed);
+            }
             if (succeeded && !WriterFailed)
                 return ReplayVideoEncoderCompletionOutcome.Success(ReadNativeError());
             _failureReasonCode = ReplayVideoEncoderFailureReasonCode.WriterCrashed;
@@ -296,6 +349,7 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
             if (_disposed)
                 return;
             _disposed = true;
+            _protonSender?.Dispose();
             if (_handle != IntPtr.Zero)
             {
                 BppMfDestroy(_handle);
@@ -334,8 +388,8 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
             () =>
                 [
                     ("recording_id", _recordingId, BppLogCorrelationPolicy.Short),
-                    ("stage", "d3d11_mf_drained"),
-                    ("encoder_name", ReadEncoderName()),
+                    ("stage", _proton ? "d3d11_nv12_drained" : "d3d11_mf_drained"),
+                    ("encoder_name", _proton ? "h264_nvenc" : ReadEncoderName()),
                     ("native_frames_written", stats.WrittenFrames),
                     ("lease_misses", stats.AcquireMisses),
                     ("enqueue_rejects", stats.EnqueueRejects + stats.EncodeErrors),
@@ -343,6 +397,46 @@ internal sealed class WindowsMediaFoundationVideoEncoder : IReplayVideoEncoder
                 ]
         );
     }
+
+    private int ReadNv12(
+        byte[] pixels,
+        out long firstFrame,
+        out int frameCount,
+        out long readbackUs,
+        out long copyUs
+    ) =>
+        BppMfReadNv12(
+            _handle,
+            pixels,
+            pixels.Length,
+            out firstFrame,
+            out frameCount,
+            out readbackUs,
+            out copyUs
+        );
+
+    [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int BppMfCanReadNv12();
+
+    [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int BppMfCreateNv12(
+        IntPtr sourceTexture,
+        int width,
+        int height,
+        int fps,
+        out IntPtr handle
+    );
+
+    [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int BppMfReadNv12(
+        IntPtr handle,
+        [Out] byte[] pixels,
+        int length,
+        out long firstFrame,
+        out int frameCount,
+        out long readbackUs,
+        out long copyUs
+    );
 
     [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl)]
     private static extern int BppMfHasUnityD3D11Interface();

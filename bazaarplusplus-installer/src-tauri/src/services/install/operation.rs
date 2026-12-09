@@ -103,7 +103,11 @@ impl InstallEffects for ProductionInstallEffects {
                 crate::services::paths::migrate_tempo_data(game)?;
             }
             InstallEffect::CloseSteam => prepare_steam_for_config_update(steam)?,
-            InstallEffect::InstallBepInEx => install_bepinex(&self.resource_dir, game)?,
+            InstallEffect::InstallBepInEx => {
+                #[cfg(target_os = "linux")]
+                super::proton::prepare_recording_directory(game)?;
+                install_bepinex(&self.resource_dir, game)?;
+            }
             InstallEffect::InstallTrampoline => {
                 bepinex::install_trampoline(&self.resource_dir, game)?
             }

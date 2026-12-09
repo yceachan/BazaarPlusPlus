@@ -19,6 +19,13 @@ typedef struct BppMfNativeStats
 
 __declspec(dllexport) int __cdecl BppMfHasUnityD3D11Interface(void);
 __declspec(dllexport) int __cdecl BppMfCanMuxAudio(void);
+__declspec(dllexport) int __cdecl BppMfCanReadNv12(void);
+__declspec(dllexport) int __cdecl BppMfCreateNv12(
+    void *sourceTexture, int width, int height, int fps, void **handle);
+// Single consumer. Returns 1 for a frame, 0 while pending, -1 on failure.
+__declspec(dllexport) int __cdecl BppMfReadNv12(
+    void *handle, uint8_t *pixels, int length, int64_t *firstFrameIndex, int *frameCount,
+    int64_t *readbackUs, int64_t *copyUs);
 __declspec(dllexport) void *__cdecl BppMfGetRenderEventFunc(void);
 __declspec(dllexport) int __cdecl BppMfCreate(
     const char *outputPath,

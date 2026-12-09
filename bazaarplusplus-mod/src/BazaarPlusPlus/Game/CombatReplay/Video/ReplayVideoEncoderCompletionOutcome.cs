@@ -12,7 +12,8 @@ internal readonly record struct ReplayVideoEncoderCompletionOutcome(
     ReplayVideoEncoderFailureReasonCode ReasonCode,
     int? ExitCode,
     string StderrTail,
-    Exception? Exception
+    Exception? Exception,
+    long? OutputFrames = null
 )
 {
     internal static ReplayVideoEncoderCompletionOutcome Success(string diagnosticTail) =>

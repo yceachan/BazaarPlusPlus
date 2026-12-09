@@ -367,6 +367,11 @@ public sealed class VideoBackendPolicyTests
             windows.Equals(Enum.Parse(backendType, "WindowsNative")),
             "Windows must use the native Media Foundation backend."
         );
+        var proton = Backend("Proton");
+        TestReflection.Assert(
+            proton.Equals(Enum.Parse(backendType, "ProtonFfmpeg")),
+            "Proton must select FFmpeg instead of the Windows Media Foundation backend."
+        );
         var other = Backend("Other");
         TestReflection.Assert(
             other.Equals(Enum.Parse(backendType, "Unsupported")),
