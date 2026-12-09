@@ -87,6 +87,7 @@
         "native/windows/BppReplayMediaFoundation.cpp",
         "native/windows/BppReplayMediaFoundation.h",
         "native/windows/BppReplayMediaFoundationSmoke.cpp",
+        "native/windows/BppReplayNv12Shader.h",
         "native/windows/build.ps1",
         "native/windows/test.ps1",
         "src/BazaarPlusPlus/Game/CombatReplay/Video/WindowsMediaFoundationVideoEncoder.cs",
@@ -103,11 +104,13 @@
           "requiredExports": [
             "BppMfAcquireSlot",
             "BppMfCanMuxAudio",
+            "BppMfCanReadNv12",
             "BppMfCancelRenderEvent",
             "BppMfCommitRenderEvent",
             "BppMfCopyEncoderName",
             "BppMfCopyError",
             "BppMfCreate",
+            "BppMfCreateNv12",
             "BppMfDestroy",
             "BppMfDiscardRenderEvent",
             "BppMfFinish",
@@ -118,6 +121,7 @@
             "BppMfIsFailed",
             "BppMfMuxAudio",
             "BppMfPrepareRenderEvent",
+            "BppMfReadNv12",
             "BppMfReleaseSlot",
             "UnityPluginLoad",
             "UnityPluginUnload"
@@ -125,6 +129,7 @@
           "allowedDependencies": [
             "ADVAPI32.dll",
             "D3D11.dll",
+            "D3DCOMPILER_47.dll",
             "DXGI.dll",
             "EVR.dll",
             "KERNEL32.dll",

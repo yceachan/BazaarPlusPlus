@@ -97,7 +97,7 @@ internal sealed class ReplayVideoAudioMuxer
                     MuxReasonCode.UnsupportedPlatform
                 );
 
-            return MuxNative(backend, recordingId, tempVideoPath, existingWavPaths, finalPath);
+            return MuxAudio(backend, recordingId, tempVideoPath, existingWavPaths, finalPath);
         }
         catch (Exception ex)
         {
@@ -145,7 +145,7 @@ internal sealed class ReplayVideoAudioMuxer
         return false;
     }
 
-    private MuxResult MuxNative(
+    private MuxResult MuxAudio(
         ReplayVideoBackend backend,
         string recordingId,
         string silentVideoTempPath,
@@ -174,6 +174,17 @@ internal sealed class ReplayVideoAudioMuxer
                 error = native.Error;
                 succeeded = native.Succeeded;
                 timedOut = native.TimedOut;
+            }
+            else if (backend == ReplayVideoBackend.ProtonFfmpeg)
+            {
+                var video = ProtonReplayHost.RelativePath(silentVideoTempPath);
+                var audio = ProtonReplayHost.RelativePath(wavPaths.Single());
+                var output = ProtonReplayHost.RelativePath(finalPath);
+                using var host = new ProtonReplayHost(
+                    $"mux\t{video}\t{audio}\t{output}",
+                    MuxTimeoutMs
+                );
+                succeeded = host.ReadReply() == "done";
             }
             else
             {

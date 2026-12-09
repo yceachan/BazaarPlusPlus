@@ -5,6 +5,7 @@ internal enum ReplayVideoBackend
 {
     MacNative,
     WindowsNative,
+    ProtonFfmpeg,
     Unsupported,
 }
 
@@ -18,6 +19,7 @@ internal static class ReplayVideoBackendPolicy
         {
             VideoEncoderPlatform.MacOS => ReplayVideoBackend.MacNative,
             VideoEncoderPlatform.Windows => ReplayVideoBackend.WindowsNative,
+            VideoEncoderPlatform.Proton => ReplayVideoBackend.ProtonFfmpeg,
             _ => ReplayVideoBackend.Unsupported,
         };
 }

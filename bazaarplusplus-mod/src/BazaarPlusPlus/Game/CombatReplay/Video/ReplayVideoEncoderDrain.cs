@@ -47,6 +47,7 @@ internal sealed class ReplayVideoEncoderDrain
         var exitCode = (int?)null;
         var stderrTail = (string?)null;
         var encoder = _input.Encoder;
+        var outputFrames = _input.OutputFrames;
 
         if (encoder != null)
         {
@@ -54,6 +55,7 @@ internal sealed class ReplayVideoEncoderDrain
             {
                 var outcome = encoder.WaitForCompletion(TimeSpan.FromSeconds(20));
                 exitCode = outcome.ExitCode;
+                outputFrames = outcome.OutputFrames ?? outputFrames;
                 stderrTail = outcome.StderrTail;
                 if (!outcome.Succeeded)
                 {
@@ -76,7 +78,7 @@ internal sealed class ReplayVideoEncoderDrain
         var drainedTimestamp = Stopwatch.GetTimestamp();
         var durationMs = (long)Math.Max(0, (endedAt - _input.StartedAtUtc).TotalMilliseconds);
         // Native encoders stamp frame n at n / fps, so the timeline frame count is the video length.
-        var videoDurationMs = Math.Max(0, _input.OutputFrames) * 1000 / Math.Max(1, request.Fps);
+        var videoDurationMs = Math.Max(0, outputFrames) * 1000 / Math.Max(1, request.Fps);
         var fileSize = ReplayVideoFileHelpers.TryGetFileSize(request.OutputFilePath);
         var status =
             failureReasonCode.HasValue || fileSize <= 0

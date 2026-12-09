@@ -1,4 +1,7 @@
 use std::{
+    fs,
+    io::ErrorKind,
+    os::unix::fs::symlink,
     path::Path,
     time::{Duration, Instant},
 };
@@ -76,6 +79,93 @@ fn proton_options_ready(options: &str) -> bool {
             })
 }
 
+pub(super) fn prepare_recording_directory(game: &Path) -> anyhow::Result<()> {
+    crate::services::bepinex::ensure_valid_game_path(game)?;
+    let linux_videos = dirs::video_dir()
+        .or_else(|| dirs::home_dir().map(|home| home.join("Videos")))
+        .context("Linux Videos directory unavailable")?;
+    let data_root = crate::services::paths::checked_data_root(game)?;
+    let folder = crate::config::COMBAT_REPLAY_VIDEOS_DIRECTORY;
+    link_recording_directory(&data_root.join(folder), &linux_videos.join(folder))
+}
+
+fn link_recording_directory(source: &Path, target: &Path) -> anyhow::Result<()> {
+    let source_entry = match fs::symlink_metadata(source) {
+        Ok(entry) if entry.is_symlink() => {
+            anyhow::ensure!(
+                source.is_dir(),
+                "Recording directory link is broken: {}",
+                source.display()
+            );
+            return Ok(());
+        }
+        Ok(entry) => {
+            anyhow::ensure!(
+                entry.is_dir(),
+                "Expected a recording directory at {}",
+                source.display()
+            );
+            Some(entry)
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    fs::create_dir_all(source.parent().context("Recording data root unavailable")?)?;
+    let target_parent = target
+        .parent()
+        .context("Linux Videos directory unavailable")?;
+    let target_name = target
+        .file_name()
+        .context("Recording directory name unavailable")?;
+    fs::create_dir_all(target_parent)?;
+    let target = target_parent.canonicalize()?.join(target_name);
+    anyhow::ensure!(
+        !target.starts_with(source),
+        "Linux Videos directory overlaps the game recording directory"
+    );
+
+    // Keep the same relative paths in History while placing the files in the Linux Videos directory.
+    let moved = source_entry.is_some() && fs::read_dir(source)?.next().transpose()?.is_some();
+    if moved {
+        match fs::symlink_metadata(&target) {
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+            Ok(_) => anyhow::bail!(
+                "Move the recordings from {} to {} before retrying",
+                source.display(),
+                target.display()
+            ),
+        }
+        fs::rename(source, &target).with_context(|| {
+            format!(
+                "Could not move recordings from {} to {}",
+                source.display(),
+                target.display()
+            )
+        })?;
+    } else {
+        fs::create_dir_all(&target)?;
+        if source_entry.is_some() {
+            fs::remove_dir(source)?;
+        }
+    }
+
+    if let Err(error) = symlink(&target, source) {
+        if moved {
+            fs::rename(&target, source)
+                .context("Could not roll back the recording directory move")?;
+        }
+        return Err(error).with_context(|| {
+            format!(
+                "Could not link {} to {}",
+                source.display(),
+                target.display()
+            )
+        });
+    }
+    Ok(())
+}
+
 pub(crate) fn status(app: &AppHandle, game_path: &Path) -> anyhow::Result<ProtonLaunchStatus> {
     if SystemGameProcessProbe.is_running(game_path)? {
         return Ok(ProtonLaunchStatus::Running);
@@ -116,6 +206,9 @@ pub(crate) fn launch(app: &AppHandle, game_path: &Path) -> Result<(), SemanticPr
         }
         ProtonLaunchStatus::Ready => {}
     }
+    if let Err(error) = super::proton_recording::start_host(game_path) {
+        eprintln!("Could not launch the Proton replay encoder: {error}");
+    }
     launch_selected_game(game_path).map_err(failed)?;
     let deadline = Instant::now() + START_TIMEOUT;
     while Instant::now() < deadline {
@@ -136,6 +229,40 @@ pub(crate) fn launch(app: &AppHandle, game_path: &Path) -> Result<(), SemanticPr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recording_directory_moves_existing_videos_and_keeps_history_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("game/CombatReplayVideos");
+        let target = temp.path().join("Videos/CombatReplayVideos");
+        let relative = "2026-12-07/saved.mp4";
+        fs::create_dir_all(source.join("2026-12-07")).unwrap();
+        fs::write(source.join(relative), b"saved").unwrap();
+
+        link_recording_directory(&source, &target).unwrap();
+        link_recording_directory(&source, &target).unwrap();
+
+        assert!(fs::symlink_metadata(&source).unwrap().is_symlink());
+        assert_eq!(fs::read(source.join(relative)).unwrap(), b"saved");
+        assert_eq!(fs::read(target.join(relative)).unwrap(), b"saved");
+        fs::write(source.join("new.mp4"), b"new").unwrap();
+        assert_eq!(fs::read(target.join("new.mp4")).unwrap(), b"new");
+    }
+
+    #[test]
+    fn recording_directory_conflict_preserves_both_locations() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("game/CombatReplayVideos");
+        let target = temp.path().join("Videos/CombatReplayVideos");
+        for (dir, data) in [(&source, b"old"), (&target, b"new")] {
+            fs::create_dir_all(dir).unwrap();
+            fs::write(dir.join("same.mp4"), data).unwrap();
+        }
+
+        assert!(link_recording_directory(&source, &target).is_err());
+        assert_eq!(fs::read(source.join("same.mp4")).unwrap(), b"old");
+        assert_eq!(fs::read(target.join("same.mp4")).unwrap(), b"new");
+    }
 
     #[test]
     fn launch_requires_native_winhttp_before_the_steam_command() {

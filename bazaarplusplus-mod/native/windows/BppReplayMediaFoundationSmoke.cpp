@@ -1,12 +1,13 @@
 #include "BppReplayMediaFoundation.h"
 
-#include <Windows.h>
+#include <windows.h>
 #include <d3d11.h>
 #include <wrl/client.h>
 
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -117,9 +118,61 @@ bool WriteSilentWav(const std::filesystem::path &path, int seconds)
     output.write(silence.data(), static_cast<std::streamsize>(silence.size()));
     return output.good();
 }
+bool ReadbackSmoke(ID3D11Texture2D *source, ID3D11DeviceContext *context)
+{
+    constexpr int width = 1920;
+    constexpr int height = 1080;
+    void *encoder = nullptr;
+    const int result = BppMfCreateNv12(source, width, height, 60, &encoder);
+    auto run = [&] {
+        if (result != 0)
+            return false;
+
+        int slot = -1;
+        if (BppMfAcquireSlot(encoder, &slot) == 0)
+            return false;
+        void *packet = BppMfPrepareRenderEvent(encoder, slot, 4, 2);
+        if (packet == nullptr)
+            return false;
+        auto renderEvent = reinterpret_cast<void(__stdcall *)(int, void *)>(BppMfGetRenderEventFunc());
+        renderEvent(1, packet);
+        BppMfCommitRenderEvent(packet);
+        context->Flush();
+
+        std::vector<uint8_t> pixels(width * height * 3 / 2);
+        int64_t firstFrame = -1;
+        int count = 0;
+        int read = 0;
+        int64_t readbackUs = 0, copyUs = 0;
+        for (int retry = 0; retry < 2000 && read == 0; ++retry)
+        {
+            read = BppMfReadNv12(encoder, pixels.data(), static_cast<int>(pixels.size()), &firstFrame, &count, &readbackUs, &copyUs);
+            if (read == 0)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        const int y = pixels[width * height / 2];
+        const int u = pixels[width * height];
+        const int v = pixels[width * height + 1];
+        std::printf("1080p NV12 first=%lld count=%d YUV=%d/%d/%d\n",
+                    static_cast<long long>(firstFrame), count, y, u, v);
+        return read == 1 && firstFrame == 4 && count == 2 &&
+            y >= 14 && y <= 18 && u >= 126 && u <= 130 && v >= 126 && v <= 130 &&
+            BppMfFinish(encoder, 2000) != 0;
+    };
+    const bool succeeded = run();
+    if (!succeeded)
+    {
+        char error[2048]{};
+        BppMfCopyError(encoder, error, static_cast<int>(sizeof(error)));
+        std::fprintf(stderr, "NV12 readback smoke failed (%d): %s\n", result, error);
+    }
+    BppMfDestroy(encoder);
+    return succeeded;
+}
+
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
     ComPtr<ID3D11DeviceContext> context;
     D3D_FEATURE_LEVEL featureLevel{};
@@ -175,6 +228,16 @@ int main()
     result = g_device->CreateRenderTargetView(source.Get(), &targetDescription, &target);
     if (FAILED(result))
         return 3;
+    const float black[4]{0.0F, 0.0F, 0.0F, 1.0F};
+    context->ClearRenderTargetView(target.Get(), black);
+    if (!ReadbackSmoke(source.Get(), context.Get()))
+        return 11;
+    if (argc == 2 && std::strcmp(argv[1], "--nv12") == 0)
+    {
+        UnityPluginUnload();
+        return 0;
+    }
+
     const float color[4]{0.15F, 0.35F, 0.75F, 1.0F};
     context->ClearRenderTargetView(target.Get(), color);
 

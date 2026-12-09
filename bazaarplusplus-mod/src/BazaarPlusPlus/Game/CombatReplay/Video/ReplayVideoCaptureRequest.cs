@@ -21,6 +21,10 @@ internal sealed class ReplayVideoCaptureRequest
 
     public int Fps { get; init; }
 
+    public int SourceWidth { get; init; }
+
+    public int SourceHeight { get; init; }
+
     // A default backend probe can throw on unsupported platforms before the caller sets the request fields.
     public ReplayVideoEncoderProfile EncoderProfile { get; init; } = null!;
 

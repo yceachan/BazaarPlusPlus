@@ -9,6 +9,10 @@ internal static class ReplayVideoCaptureDefaults
     internal const int MacNativeFps = 60;
     internal const int WindowsNativeFps = 60;
 
+    internal const int ProtonWidth = 1920;
+    internal const int ProtonHeight = 1080;
+    internal const int ProtonFps = 60;
+
     internal static bool TryGetEvenDimensions(
         int sourceWidth,
         int sourceHeight,

@@ -54,7 +54,7 @@ internal static class CurrentReplayRecordingText
                 "開啟錄影"
             ),
             CurrentReplayRecordingPhase.Failed => snapshot.CanStart
-                ? T("Recording unavailable", "录制不可用", "錄製不可用")
+                ? T("Retry recording", "重试录制", "重試錄製")
                 : T("Recording failed", "录像失败", "錄影失敗"),
             CurrentReplayRecordingPhase.Unavailable => T(
                 "Replay without recording",
