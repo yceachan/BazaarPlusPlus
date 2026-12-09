@@ -11,7 +11,8 @@
     "icon": ["icons/icon.png"],
     "linux": {
       "rpm": {
-        "desktopTemplate": "bpp-proton.desktop"
+        "desktopTemplate": "bpp-proton.desktop",
+        "release": "2"
       },
       "deb": {
         "desktopTemplate": "bpp-proton.desktop"

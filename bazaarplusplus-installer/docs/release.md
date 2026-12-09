@@ -27,15 +27,23 @@ On macOS, producer inputs are arm64, deployment target 12.0, system-linked, ABI-
 
 `loadUpdaterSigningEnv` and `loadMacosDeveloperIdEnv` in `scripts/bundle.ts` read each signing value from the environment, else from the files staged in `BPP_SIGNING_SECRETS_DIR`; without that directory only exported values count, except that `loadAppleSigningIdentityEnv` falls back to the only Developer ID Application identity in the keychain. `assertMacosTrampolineStub` in `scripts/checks/prebuild-check.ts` independently verifies the trampoline architecture and deployment target.
 
-### Proton prototype RPM
+### Proton community packages
 
-The community build runs on x86-64 Fedora with the [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux), the Fedora `7zip` and `rpm` packages, and the locked workspace toolchains. From the repository root, run `bun install --frozen-lockfile`, `just installer::check`, and `just installer::proton-rpm`. The last command uses `proton-prepare` to verify the published Windows installer, then stages a Payload containing the community Mod assemblies built from this checkout. Set `BPP_MANAGED_PATH` to the Windows game’s `TheBazaar_Data/Managed` directory for this build. Add LLVM-MinGW to the build PATH or provide the absolute compiler path in `BPP_PROTON_CXX`. The Proton RPM includes the community D3D11 capture plugin and the host launcher. The system FFmpeg is installed separately. The Windows Platform Release Manifest must match `VERSION`, the Steam Game Status, and the `windows-online` snapshot. The download size and SHA-256 identify the exact installer bytes. A version or digest mismatch means the checkout, game status, and upstream release need to converge before packaging.
+RPM and DEB bundle the same community Payload, including the D3D11 capture plugin and the Linux recording host. The [recording setup](../../README.md#回放录屏) covers the runtime FFmpeg requirement.
 
-Tauri writes the RPM to `src-tauri/target/release/bundle/rpm/`. Run `rpm -K --nosignature <file.rpm>`, record the digest with `sha256sum <file.rpm>`, and follow the [Fedora acceptance checks](../../docs/development.md#fedora--steam-proton). Publish the verified RPM and digest in the community fork's Releases, using `rpm-v<VERSION>` at the tested commit. Community tags use that prefix so upstream's `v*` release trigger remains reserved for the official Product Release.
+Install the [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux), `7zip`, the locked workspace toolchains and LLVM-MinGW on the build host. Set `BPP_MANAGED_PATH` to the Windows game's `TheBazaar_Data/Managed` directory. For LLVM-MinGW, add the tools to PATH or set `BPP_PROTON_CXX` to the absolute compiler path. From the repository root, run `bun install --frozen-lockfile` and `just installer::check`.
 
-### Proton prototype DEB
+Both package recipes run `proton-prepare`. The Windows Platform Release Manifest, Steam Game Status and `windows-online` lock must agree with the checkout's version and game assembly digest. The script checks the upstream installer size and SHA-256 before extracting its Payload and building the community Mod.
 
-Debian-family x86-64 hosts package the same verified Payload with Tauri's `deb` bundle. From the repository root, run `bun install --frozen-lockfile`, `just installer::check`, and `just installer::proton-deb`, which reuses `proton-prepare` before `tauri build --bundles deb`. The [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux), `7zip` and the locked workspace toolchains are required, plus `dpkg-deb` for verification. Tauri writes the DEB to `src-tauri/target/release/bundle/deb/`. Run `dpkg-deb --info <file.deb>`, record the digest with `sha256sum <file.deb>`, and follow the [Fedora acceptance checks](../../docs/development.md#fedora--steam-proton) after installing on Steam. Community tags use a `deb-v<VERSION>` prefix so upstream's `v*` release trigger remains reserved for the official Product Release.
+#### Proton prototype RPM
+
+On x86-64 Fedora with RPM tooling, run `just installer::proton-rpm`. Tauri writes the package to `src-tauri/target/release/bundle/rpm/`. Verify it with `rpm -K --nosignature <file.rpm>` and run the [Steam Proton acceptance checks](../../docs/development.md#fedora--steam-proton).
+
+#### Proton prototype DEB
+
+On Debian 12 amd64 with `dpkg-deb`, run `just installer::proton-deb`. The Debian build sets the runtime baseline for the bundled executable. Tauri writes the DEB to `src-tauri/target/release/bundle/deb/`. Check the package with `dpkg-deb --info <file.deb>` and verify installation and executable startup on Debian.
+
+Publish the packages and `SHA256SUMS` together in the community fork's Releases at the tested commit. Use `proton-v<VERSION>-r<N>` for community revisions of the same product version. The `v*` release trigger remains reserved for the official Product Release.
 
 ## Artifact And Upload Contract
 
