@@ -83,8 +83,8 @@ just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 > 社区维护分支跟随官方 `master`。Fedora 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。共享 Mod 改动依旧走桌面和 Android 各自的验证入口。
 
 1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。每次同步都在干净的社区维护分支执行 `git fetch upstream master`、`git rebase upstream/master`，继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游 Windows、macOS 和 Android 的发布流程见[产品发布](release.md)。
-2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，运行 `just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，RPM 构建和社区发布见 [Proton RPM 打包](../bazaarplusplus-installer/docs/release.md#proton-prototype-rpm)。
-3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Fedora 可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的 RPM。修改原生组件时，仍由 Windows 的构建流程生成对应 Payload。
+2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，按第 3 步准备 `Managed/` 后，以 `BPP_MANAGED_PATH="$managed" just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，RPM 构建和社区发布见 [Proton RPM 打包](../bazaarplusplus-installer/docs/release.md#proton-prototype-rpm)。
+3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Fedora 可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的 RPM。修改 Proton 录屏原生插件后，重新执行第 2 步构建社区 Payload。
 
 ```bash
 game='/absolute/path/to/The Bazaar'

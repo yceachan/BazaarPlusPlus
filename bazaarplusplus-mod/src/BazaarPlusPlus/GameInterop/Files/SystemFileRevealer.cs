@@ -8,6 +8,7 @@ internal enum SystemFileRevealPlatform
 {
     MacOS,
     Windows,
+    Proton,
     Linux,
 }
 
@@ -70,6 +71,10 @@ internal static class SystemFileRevealer
         {
             SystemFileRevealPlatform.MacOS => new("/usr/bin/open", $"-R {Quote(fullPath)}"),
             SystemFileRevealPlatform.Windows => new("explorer.exe", $"/select,{Quote(fullPath)}"),
+            SystemFileRevealPlatform.Proton => new(
+                "winebrowser.exe",
+                Quote(Path.GetDirectoryName(fullPath) ?? fullPath)
+            ),
             _ => new("xdg-open", Quote(Path.GetDirectoryName(fullPath) ?? fullPath)),
         };
 
@@ -78,7 +83,9 @@ internal static class SystemFileRevealer
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             return SystemFileRevealPlatform.MacOS;
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            return SystemFileRevealPlatform.Windows;
+            return ProtonRuntime.IsActive
+                ? SystemFileRevealPlatform.Proton
+                : SystemFileRevealPlatform.Windows;
         return SystemFileRevealPlatform.Linux;
     }
 

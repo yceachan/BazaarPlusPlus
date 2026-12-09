@@ -1,7 +1,9 @@
 #include "BppReplayMediaFoundation.h"
+#include "BppReplayNv12Shader.h"
 
-#include <Windows.h>
+#include <windows.h>
 #include <d3d11.h>
+#include <d3dcompiler.h>
 #include <d3d10.h>
 #include <dxgi.h>
 #include <evr.h>
@@ -13,12 +15,14 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -81,6 +85,7 @@ enum class SlotState : uint8_t
     Free,
     GpuPending,
     Encoding,
+    ReadbackPending,
 };
 
 struct Encoder;
@@ -89,6 +94,12 @@ struct FrameSlot
 {
     ComPtr<ID3D11Texture2D> texture;
     ComPtr<ID3D11VideoProcessorOutputView> outputView;
+    ComPtr<ID3D11Buffer> packed;
+    ComPtr<ID3D11Buffer> staging;
+    ComPtr<ID3D11UnorderedAccessView> packedView;
+    int64_t firstFrameIndex = 0;
+    int frameCount = 0;
+    std::chrono::steady_clock::time_point readbackQueued{};
     SlotState state = SlotState::Free;
 };
 
@@ -102,6 +113,9 @@ struct Encoder
     bool acceptingFrames = true;
     bool finished = false;
     bool mfStarted = false;
+    bool readNv12 = false;
+    int width = 0;
+    int height = 0;
     bool destroyRequested = false;
     bool destroyScheduled = false;
     BOOL previousMultithreadProtection = FALSE;
@@ -120,7 +134,12 @@ struct Encoder
     ComPtr<ID3D11Texture2D> sourceTexture;
     ComPtr<ID3D11Texture2D> processorSourceTexture;
     ComPtr<ID3D11VideoProcessorInputView> sourceView;
+    ComPtr<ID3D11ComputeShader> nv12Shader;
+    ComPtr<ID3D11ShaderResourceView> nv12Input;
+    ComPtr<ID3D11SamplerState> nv12Sampler;
+    ComPtr<ID3D11Buffer> nv12Constants;
     std::vector<FrameSlot> slots;
+    std::deque<int> readbacks;
 
     UINT resetToken = 0;
     DWORD streamIndex = 0;
@@ -675,6 +694,129 @@ bool InitializeVideoProcessor(Encoder *encoder, int width, int height)
     return true;
 }
 
+bool InitializeNv12Compute(Encoder *encoder, int width, int height)
+{
+    ComPtr<ID3DBlob> code;
+    ComPtr<ID3DBlob> diagnostic;
+    HRESULT result = D3DCompile(
+        kReplayNv12Shader, sizeof(kReplayNv12Shader) - 1, "BppReplayNv12",
+        nullptr, nullptr, "Convert", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0,
+        &code, &diagnostic);
+    if (FAILED(result))
+    {
+        SetFailure(encoder, diagnostic != nullptr
+            ? std::string(static_cast<const char *>(diagnostic->GetBufferPointer()))
+            : HResultMessage("D3DCompile(NV12 compute)", result));
+        return false;
+    }
+    result = encoder->device->CreateComputeShader(
+        code->GetBufferPointer(), code->GetBufferSize(), nullptr, &encoder->nv12Shader);
+
+    D3D11_TEXTURE2D_DESC sourceDescription{};
+    encoder->sourceTexture->GetDesc(&sourceDescription);
+    encoder->processorSourceTexture = encoder->sourceTexture;
+    if (SUCCEEDED(result) && sourceDescription.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+    {
+        auto alias = sourceDescription;
+        alias.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        alias.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        result = encoder->device->CreateTexture2D(&alias, nullptr, &encoder->processorSourceTexture);
+    }
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC sourceView{};
+    sourceView.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    sourceView.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    sourceView.Texture2D.MipLevels = 1;
+    if (SUCCEEDED(result))
+        result = encoder->device->CreateShaderResourceView(
+            encoder->processorSourceTexture.Get(), &sourceView, &encoder->nv12Input);
+
+    D3D11_SAMPLER_DESC sampler{};
+    sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    if (SUCCEEDED(result))
+        result = encoder->device->CreateSamplerState(&sampler, &encoder->nv12Sampler);
+
+    const auto scale = std::min(static_cast<double>(width) / sourceDescription.Width,
+                                static_cast<double>(height) / sourceDescription.Height);
+    const auto scaledWidth = std::max(2U, static_cast<UINT>(sourceDescription.Width * scale) & ~1U);
+    const auto scaledHeight = std::max(2U, static_cast<UINT>(sourceDescription.Height * scale) & ~1U);
+    const std::array<UINT, 8> parameters{
+        static_cast<UINT>(width), static_cast<UINT>(height),
+        ((static_cast<UINT>(width) - scaledWidth) / 2) & ~1U,
+        ((static_cast<UINT>(height) - scaledHeight) / 2) & ~1U,
+        scaledWidth, scaledHeight, 0, 0,
+    };
+    D3D11_BUFFER_DESC constants{};
+    constants.ByteWidth = static_cast<UINT>(sizeof(parameters));
+    constants.Usage = D3D11_USAGE_IMMUTABLE;
+    constants.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    D3D11_SUBRESOURCE_DATA initial{};
+    initial.pSysMem = parameters.data();
+    if (SUCCEEDED(result))
+        result = encoder->device->CreateBuffer(&constants, &initial, &encoder->nv12Constants);
+
+    const auto frameBytes = static_cast<UINT>(width * height * 3 / 2);
+    D3D11_BUFFER_DESC packed{};
+    packed.ByteWidth = frameBytes;
+    packed.Usage = D3D11_USAGE_DEFAULT;
+    packed.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+    packed.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    D3D11_BUFFER_DESC staging{};
+    staging.ByteWidth = frameBytes;
+    staging.Usage = D3D11_USAGE_STAGING;
+    staging.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
+    view.Format = DXGI_FORMAT_R32_TYPELESS;
+    view.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+    view.Buffer.NumElements = frameBytes / 4;
+    view.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+
+    encoder->slots.resize(kSlotCount);
+    for (auto &slot : encoder->slots)
+    {
+        if (FAILED(result))
+            break;
+        result = encoder->device->CreateBuffer(&packed, nullptr, &slot.packed);
+        if (SUCCEEDED(result))
+            result = encoder->device->CreateUnorderedAccessView(slot.packed.Get(), &view, &slot.packedView);
+        if (SUCCEEDED(result))
+            result = encoder->device->CreateBuffer(&staging, nullptr, &slot.staging);
+    }
+    if (FAILED(result))
+    {
+        SetFailure(encoder, HResultMessage("Initialize D3D11 NV12 compute resources", result));
+        return false;
+    }
+    return true;
+}
+
+bool InitializeCapture(Encoder *encoder, void *sourceTexture, int width, int height)
+{
+    encoder->device = g_unityD3D11->GetDevice();
+    encoder->device->GetImmediateContext(&encoder->context);
+    encoder->context.As(&encoder->multithread);
+    if (encoder->readNv12 && encoder->multithread == nullptr)
+    {
+        SetFailure(encoder, "D3D11 readback requires immediate-context multithread protection.");
+        return false;
+    }
+    if (encoder->multithread != nullptr)
+        encoder->previousMultithreadProtection =
+            encoder->multithread->SetMultithreadProtected(TRUE);
+    static_cast<ID3D11Texture2D *>(sourceTexture)->QueryInterface(
+        IID_PPV_ARGS(&encoder->sourceTexture));
+    if (encoder->sourceTexture == nullptr)
+    {
+        SetFailure(encoder, "Unity native texture pointer is not an ID3D11Texture2D.");
+        return false;
+    }
+    return encoder->readNv12
+        ? InitializeNv12Compute(encoder, width, height)
+        : InitializeVideoProcessor(encoder, width, height);
+}
+
 bool InitializeSinkWriter(
     Encoder *encoder,
     const std::wstring &path,
@@ -886,6 +1028,52 @@ bool SubmitSlot(Encoder *encoder, int slotIndex, int64_t firstFrameIndex, int fr
     return true;
 }
 
+void QueueReadback(Encoder *encoder, int slotIndex, int64_t firstFrame, int count)
+{
+    auto &slot = encoder->slots[static_cast<size_t>(slotIndex)];
+    auto *context = encoder->context.Get();
+    ComPtr<ID3D11ComputeShader> oldShader;
+    ComPtr<ID3D11ShaderResourceView> oldInput;
+    ComPtr<ID3D11UnorderedAccessView> oldOutput;
+    ComPtr<ID3D11SamplerState> oldSampler;
+    ComPtr<ID3D11Buffer> oldConstants;
+    std::array<ID3D11ClassInstance *, D3D11_SHADER_MAX_INTERFACES> classes{};
+    UINT classCount = static_cast<UINT>(classes.size());
+    context->CSGetShader(&oldShader, classes.data(), &classCount);
+    context->CSGetShaderResources(0, 1, &oldInput);
+    context->CSGetUnorderedAccessViews(0, 1, &oldOutput);
+    context->CSGetSamplers(0, 1, &oldSampler);
+    context->CSGetConstantBuffers(0, 1, &oldConstants);
+    const auto *input = encoder->nv12Input.GetAddressOf();
+    const auto *output = slot.packedView.GetAddressOf();
+    context->CSSetShader(encoder->nv12Shader.Get(), nullptr, 0);
+    context->CSSetShaderResources(0, 1, input);
+    context->CSSetUnorderedAccessViews(0, 1, output, nullptr);
+    context->CSSetSamplers(0, 1, encoder->nv12Sampler.GetAddressOf());
+    context->CSSetConstantBuffers(0, 1, encoder->nv12Constants.GetAddressOf());
+    context->Dispatch(
+        static_cast<UINT>((encoder->width + 63) / 64),
+        static_cast<UINT>((encoder->height + 15) / 16), 1);
+
+    context->CSSetUnorderedAccessViews(0, 1, oldOutput.GetAddressOf(), nullptr);
+    context->CSSetShaderResources(0, 1, oldInput.GetAddressOf());
+    context->CSSetSamplers(0, 1, oldSampler.GetAddressOf());
+    context->CSSetConstantBuffers(0, 1, oldConstants.GetAddressOf());
+    context->CSSetShader(oldShader.Get(), classes.data(), classCount);
+    for (UINT index = 0; index < classCount; ++index)
+        classes[index]->Release();
+    context->CopyResource(slot.staging.Get(), slot.packed.Get());
+    std::lock_guard<std::mutex> guard(encoder->mutex);
+    slot.firstFrameIndex = firstFrame;
+    slot.frameCount = count;
+    slot.readbackQueued = std::chrono::steady_clock::now();
+    slot.state = SlotState::ReadbackPending;
+    encoder->readbacks.push_back(slotIndex);
+    encoder->stats.submittedFrames += count;
+    encoder->stats.maxInFlight = std::max(
+        encoder->stats.maxInFlight, static_cast<int>(encoder->readbacks.size()));
+}
+
 void UNITY_INTERFACE_API RenderEventCallback(int eventId, void *data)
 {
     if (eventId != 1 || data == nullptr)
@@ -931,6 +1119,13 @@ void UNITY_INTERFACE_API RenderEventCallback(int eventId, void *data)
             encoder->sourceTexture.Get(),
             0,
             nullptr);
+    }
+    if (encoder->readNv12)
+    {
+        QueueReadback(encoder, slotIndex, firstFrameIndex, frameCount);
+        CompleteRenderEvent(encoder);
+        ReleasePacket(packet);
+        return;
     }
     const HRESULT result = encoder->videoContext->VideoProcessorBlt(
         encoder->videoProcessor.Get(),
@@ -1036,24 +1231,84 @@ extern "C" int __cdecl BppMfCreate(
     }
     encoder->mfStarted = true;
 
-    encoder->device = g_unityD3D11->GetDevice();
-    encoder->device->GetImmediateContext(&encoder->context);
-    encoder->context.As(&encoder->multithread);
-    if (encoder->multithread != nullptr)
-        encoder->previousMultithreadProtection =
-            encoder->multithread->SetMultithreadProtected(TRUE);
-    static_cast<ID3D11Texture2D *>(sourceTexture)->QueryInterface(
-        IID_PPV_ARGS(&encoder->sourceTexture));
-    if (encoder->sourceTexture == nullptr)
-    {
-        SetFailure(encoder, "Unity native texture pointer is not an ID3D11Texture2D.");
-        return -6;
-    }
-    if (!InitializeVideoProcessor(encoder, width, height))
+    if (!InitializeCapture(encoder, sourceTexture, width, height))
         return -7;
     if (!InitializeSinkWriter(encoder, path, width, height, bitrateBitsPerSecond))
         return -8;
     return 0;
+}
+
+extern "C" int __cdecl BppMfCanReadNv12()
+{
+    return BppMfHasUnityD3D11Interface();
+}
+
+extern "C" int __cdecl BppMfCreateNv12(void *sourceTexture, int width, int height, int fps, void **handle)
+{
+    if (handle == nullptr)
+        return -1;
+    *handle = nullptr;
+    if (!BppMfCanReadNv12() || sourceTexture == nullptr || width <= 0 || height <= 0 ||
+        width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
+        height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
+        (width & 3) != 0 || (height & 1) != 0 || fps <= 0)
+        return -2;
+
+    auto *encoder = new Encoder();
+    *handle = encoder;
+    encoder->readNv12 = true;
+    encoder->width = width;
+    encoder->height = height;
+    encoder->fps = fps;
+    return InitializeCapture(encoder, sourceTexture, width, height) ? 0 : -7;
+}
+
+extern "C" int __cdecl BppMfReadNv12(
+    void *handle, uint8_t *pixels, int length, int64_t *firstFrameIndex, int *frameCount,
+    int64_t *readbackUs, int64_t *copyUs)
+{
+    auto *encoder = static_cast<Encoder *>(handle);
+    if (encoder == nullptr || !encoder->readNv12 || pixels == nullptr ||
+        firstFrameIndex == nullptr || frameCount == nullptr || readbackUs == nullptr ||
+        copyUs == nullptr ||
+        length != static_cast<int64_t>(encoder->width) * encoder->height * 3 / 2)
+        return -1;
+    int slotIndex;
+    {
+        std::lock_guard<std::mutex> guard(encoder->mutex);
+        if (encoder->failed)
+            return -1;
+        if (encoder->readbacks.empty())
+            return 0;
+        slotIndex = encoder->readbacks.front();
+    }
+
+    auto &slot = encoder->slots[static_cast<size_t>(slotIndex)];
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    const HRESULT result = encoder->context->Map(
+        slot.staging.Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+    if (result == DXGI_ERROR_WAS_STILL_DRAWING)
+        return 0;
+    if (FAILED(result))
+    {
+        SetFailure(encoder, HResultMessage("Map(NV12 staging)", result));
+        return -1;
+    }
+    const auto ready = std::chrono::steady_clock::now();
+    std::memcpy(pixels, mapped.pData, static_cast<size_t>(length));
+    const auto copied = std::chrono::steady_clock::now();
+    *readbackUs = std::chrono::duration_cast<std::chrono::microseconds>(ready - slot.readbackQueued).count();
+    *copyUs = std::chrono::duration_cast<std::chrono::microseconds>(copied - ready).count();
+    encoder->context->Unmap(slot.staging.Get(), 0);
+
+    std::lock_guard<std::mutex> guard(encoder->mutex);
+    *firstFrameIndex = slot.firstFrameIndex;
+    *frameCount = slot.frameCount;
+    slot.state = SlotState::Free;
+    encoder->readbacks.pop_front();
+    ++encoder->stats.writtenFrames;
+    encoder->condition.notify_all();
+    return 1;
 }
 
 extern "C" int __cdecl BppMfGetSlotCount(void *handle)
@@ -1164,6 +1419,19 @@ extern "C" int __cdecl BppMfFinish(void *handle, int timeoutMs)
                 encoder->error = "Timed out waiting for Unity D3D11 render events.";
             return 0;
         }
+    }
+
+    if (encoder->readNv12)
+    {
+        std::unique_lock<std::mutex> guard(encoder->mutex);
+        if (!encoder->condition.wait_until(
+                guard, deadline, [encoder] { return encoder->readbacks.empty() || encoder->failed; }))
+        {
+            encoder->failed = true;
+            encoder->error = "Timed out draining NV12 readback slots.";
+        }
+        encoder->finished = true;
+        return encoder->failed ? 0 : 1;
     }
 
     HRESULT result = encoder->sinkWriter == nullptr

@@ -2,6 +2,8 @@ mod operation;
 mod plan;
 #[cfg(target_os = "linux")]
 pub(crate) mod proton;
+#[cfg(target_os = "linux")]
+pub(crate) mod proton_recording;
 mod types;
 
 pub(crate) use operation::{install, InstallRequest};

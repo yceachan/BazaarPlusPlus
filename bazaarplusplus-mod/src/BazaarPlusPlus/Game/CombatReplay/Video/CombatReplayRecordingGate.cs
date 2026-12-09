@@ -33,7 +33,7 @@ internal static class CombatReplayRecordingGate
     public static void Prewarm()
     {
         ReplayVideoCaptureSettingsCache.TryCaptureCurrent(out _);
-        NativeRecorderAvailable(ReplayVideoBackendPolicy.Current);
+        TryGetRecorderAvailability(ReplayVideoBackendPolicy.Current, out _);
     }
 
     public static CombatReplayRecordingGateResult Evaluate(string? videoDirectoryPath)
@@ -42,7 +42,7 @@ internal static class CombatReplayRecordingGate
             return new(CombatReplayRecordingBlocker.UnsupportedPlatform, null);
 
         var backend = ReplayVideoBackendPolicy.Current;
-        var available = NativeRecorderAvailable(backend);
+        var available = TryGetRecorderAvailability(backend, out _);
 
         if (backend == ReplayVideoBackend.Unsupported)
             return new(CombatReplayRecordingBlocker.UnsupportedPlatform, null);
@@ -53,12 +53,19 @@ internal static class CombatReplayRecordingGate
             : new(CombatReplayRecordingBlocker.None, videoDirectoryPath);
     }
 
-    private static bool NativeRecorderAvailable(ReplayVideoBackend backend) =>
-        backend switch
+    internal static bool TryGetRecorderAvailability(ReplayVideoBackend backend, out string? reason)
+    {
+        switch (backend)
         {
-            ReplayVideoBackend.MacNative => MacMetalVideoEncoder.TryGetAvailability(out _),
-            ReplayVideoBackend.WindowsNative =>
-                WindowsMediaFoundationVideoEncoder.TryGetAvailability(out _),
-            _ => false,
-        };
+            case ReplayVideoBackend.MacNative:
+                return MacMetalVideoEncoder.TryGetAvailability(out reason);
+            case ReplayVideoBackend.WindowsNative:
+                return WindowsMediaFoundationVideoEncoder.TryGetAvailability(out reason);
+            case ReplayVideoBackend.ProtonFfmpeg:
+                return ProtonReplayHost.TryGetAvailability(out reason);
+            default:
+                reason = null;
+                return false;
+        }
+    }
 }

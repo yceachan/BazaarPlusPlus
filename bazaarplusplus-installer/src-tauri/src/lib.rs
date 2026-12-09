@@ -3,6 +3,9 @@ mod commands;
 mod config;
 mod headless;
 pub use headless::run as run_headless;
+
+#[cfg(target_os = "linux")]
+pub use services::install::proton_recording::run_if_requested as run_proton_replay_host;
 #[cfg(test)]
 mod goldens;
 mod history;
