@@ -48,7 +48,7 @@ fn steam_account(config: &str) -> anyhow::Result<u32> {
     let ids = recent.collect::<Vec<_>>();
     let id = match ids.as_slice() {
         [id] => *id,
-        [] if users.len() == 1 => users.keys().next().unwrap(),
+        [] if users.len() == 1 => users.keys().next().expect("exactly one Steam account"),
         _ => anyhow::bail!("Cannot identify the active Steam account"),
     };
     id.parse::<u64>()?

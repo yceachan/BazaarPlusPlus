@@ -1,21 +1,23 @@
-# BazaarPlusPlus · Fedora / Steam Proton
+# BazaarPlusPlus · Linux / Steam Proton
 
 [中文](README.md) · [Upstream BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
 ![Version](https://img.shields.io/badge/version-6.5.1-6dd9a0?style=flat-square)
 
-This community fork maintains an x86-64 Fedora RPM for running *The Bazaar* through Steam Proton. It uses the upstream mod, online services, and [data upload policy](https://github.com/BazaarPlusPlus/BazaarPlusPlus/blob/master/README_en.md#features).
+This unofficial community fork packages BazaarPlusPlus for x86-64 Linux systems running *The Bazaar* through Steam Proton. It uses the upstream online services and [data upload policy](https://github.com/BazaarPlusPlus/BazaarPlusPlus/blob/master/README_en.md#features).
 
 ## Linux port
 
-The Tauri installer runs natively on Fedora. Steam Proton runs the game and its Windows mod. The installer finds the Steam library and installs the community BPP plugin with the upstream Windows BepInEx and dependencies. The Steam launch option below allows Proton to load the bundled `winhttp.dll`.
+The Tauri installer runs natively on Linux. Steam Proton runs the game and its Windows mod. The installer finds the Steam library and installs the community BPP plugin with the upstream Windows BepInEx and dependencies. The Steam launch option below allows Proton to load the bundled `winhttp.dll`.
 
-The fork checks the upstream Windows release version, installer SHA-256, and current Steam game assemblies before assembling the community Payload and building the RPM.
+The fork checks the upstream Windows release version, installer SHA-256, and current Steam game assemblies before assembling the community Payload and building the community packages.
 
 ## Install
 
-1. Download the RPM from Community Releases and install it with `sudo dnf install ./filename.rpm`.
-2. Close the game, search for `bpp` in the application menu, and open **BazaarPlusPlus Proton**. Confirm the Steam game directory and select **Install**.
+1. Download your package from [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases/latest).
+   - Fedora x86_64 (RPM) uses `sudo dnf install ./filename.rpm`. To update a previously installed RPM, use `sudo dnf upgrade ./filename.rpm`.
+   - Debian 12 amd64 (DEB) uses `sudo apt install ./filename.deb`.
+2. Close the game, search for `bpp` in the application menu, and open **BazaarPlusPlus Proton**. Confirm the Steam game directory and follow the installer prompts to install or update the mod.
 3. In the Steam Library, open **The Bazaar → Properties → General → Launch Options** and add the line below. Merge it with any existing options and keep one `%command%`.
 
    ```text
@@ -30,11 +32,11 @@ See the [Proton replay recording setup](README.md#回放录屏) for the host FFm
 
 ## Maintenance
 
-The community branch follows upstream `master`. Maintainers review upstream commits, desktop releases, and Steam game compatibility every Friday evening and check each new Windows or macOS release for compatibility changes. Dot is planned to deliver the weekly digest and release reminders. When a new Windows Payload matches the current Steam game version, maintainers test and publish a Fedora RPM.
+The community branch follows upstream `master`. Maintainers review upstream commits, desktop releases, and Steam game compatibility every Friday evening and check each new Windows or macOS release for compatibility changes. Dot is planned to deliver the weekly digest and release reminders. When a new Windows Payload matches the current Steam game version, maintainers verify and publish the community packages.
 
-[Development and testing](docs/development.md#fedora--steam-proton) · [RPM packaging and release](bazaarplusplus-installer/docs/release.md#proton-prototype-rpm)
+[Development and testing](docs/development.md#fedora--steam-proton) · [RPM and DEB packaging](bazaarplusplus-installer/docs/release.md#proton-community-packages)
 
-PRs for DEB and other package formats are welcome. Contributions follow *The Bazaar*'s [Mod Policy](https://www.playthebazaar.com/mod-policy).
+Contributions follow *The Bazaar*'s [Mod Policy](https://www.playthebazaar.com/mod-policy).
 
 ## License
 
