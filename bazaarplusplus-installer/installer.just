@@ -68,6 +68,10 @@ proton-prepare:
 proton-rpm: proton-prepare
     bun run tauri build --bundles rpm -- --locked
 
+# Build the Debian x86-64 package with the verified Windows Payload.
+proton-deb: proton-prepare
+    bun run tauri build --bundles deb -- --locked
+
 # Format installer sources in place.
 fmt:
     bun run format
