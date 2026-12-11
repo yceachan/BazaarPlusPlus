@@ -4,7 +4,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{mpsc, Mutex};
+use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const ENDPOINT: &str = "BepInEx/tools/replay-encoder.endpoint";
@@ -12,7 +12,7 @@ const RECORD: &str = "--proton-replay-host";
 const WIDTH: usize = 1920;
 const HEIGHT: usize = 1080;
 const FRAME_BYTES: usize = WIDTH * HEIGHT * 3 / 2;
-// Leave up to 400 ms for FFmpeg to open NVENC without blocking the Proton readback worker.
+// Leave up to 400 ms for FFmpeg to open the hardware encoder without blocking the Proton readback worker.
 const ENCODER_QUEUE_DEPTH: usize = 24;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(30);
 const READINESS_TIMEOUT: Duration = Duration::from_millis(250);
@@ -86,7 +86,7 @@ fn serve(game: &Path) -> io::Result<()> {
         Err(fs::TryLockError::Error(error)) => return Err(error),
     }
     let root = crate::services::paths::combat_replay_videos_dir(game).canonicalize()?;
-    probe_encoder()?;
+    encoder()?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     let mut secret = [0u8; 24];
     fs::File::open("/dev/urandom")?.read_exact(&mut secret)?;
@@ -116,7 +116,75 @@ fn serve(game: &Path) -> io::Result<()> {
     })
 }
 
-fn probe_encoder() -> io::Result<()> {
+#[derive(Debug)]
+enum EncoderKind {
+    Nvenc,
+    Vaapi(PathBuf),
+}
+
+static ENCODER: OnceLock<EncoderKind> = OnceLock::new();
+
+fn encoder() -> io::Result<&'static EncoderKind> {
+    if let Some(encoder) = ENCODER.get() {
+        return Ok(encoder);
+    }
+    let detected = detect_encoder()?;
+    Ok(ENCODER.get_or_init(|| detected))
+}
+
+fn detect_encoder() -> io::Result<EncoderKind> {
+    let nvenc = probe_encoder(&["-c:v", "h264_nvenc"]).err();
+    if nvenc.is_none() {
+        return Ok(EncoderKind::Nvenc);
+    }
+    let mut vaapi = Vec::new();
+    for device in vaapi_devices() {
+        let path = device.to_string_lossy().into_owned();
+        match probe_encoder(&[
+            "-vaapi_device",
+            &path,
+            "-vf",
+            "format=nv12,hwupload",
+            "-c:v",
+            "h264_vaapi",
+        ]) {
+            Ok(()) => return Ok(EncoderKind::Vaapi(device)),
+            Err(error) => vaapi.push(format!("{path}: {error}")),
+        }
+    }
+    Err(io::Error::other(format!(
+        "No usable FFmpeg hardware encoder: NVENC failed ({}); VAAPI failed ({})",
+        nvenc.expect("NVENC probe failed"),
+        if vaapi.is_empty() {
+            "no /dev/dri render device".to_string()
+        } else {
+            vaapi.join(", ")
+        }
+    )))
+}
+
+fn vaapi_devices() -> Vec<PathBuf> {
+    if let Some(device) = std::env::var_os("BPP_VAAPI_DEVICE") {
+        return vec![PathBuf::from(device)];
+    }
+    let mut devices: Vec<PathBuf> = fs::read_dir("/dev/dri")
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|name| name.starts_with("renderD"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    devices.sort();
+    devices
+}
+
+fn probe_encoder(args: &[&str]) -> io::Result<()> {
     let mut encoder = Encoder(
         ffmpeg()
             .args([
@@ -126,12 +194,9 @@ fn probe_encoder() -> io::Result<()> {
                 "color=size=1920x1080:rate=60",
                 "-frames:v",
                 "1",
-                "-c:v",
-                "h264_nvenc",
-                "-f",
-                "null",
-                "-",
             ])
+            .args(args)
+            .args(["-f", "null", "-"])
             .spawn()?,
     );
     let result = encoder.wait(Duration::from_secs(5))?;
@@ -139,7 +204,7 @@ fn probe_encoder() -> io::Result<()> {
         Ok(())
     } else {
         Err(io::Error::other(format!(
-            "FFmpeg NVENC probe failed ({result})"
+            "FFmpeg probe exited with {result}"
         )))
     }
 }
@@ -315,20 +380,27 @@ fn record(
     path: &Path,
     bitrate: u32,
 ) -> io::Result<u64> {
-    let mut encoder = Encoder(
-        ffmpeg()
-            .args([
-                "-f",
-                "rawvideo",
-                "-pixel_format",
-                "nv12",
-                "-video_size",
-                "1920x1080",
-                "-framerate",
-                "60",
-                "-i",
-                "pipe:0",
-                "-an",
+    let selected = encoder()?;
+    let mut command = ffmpeg();
+    if let EncoderKind::Vaapi(device) = selected {
+        command.arg("-vaapi_device").arg(device);
+    }
+    command.args([
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "nv12",
+        "-video_size",
+        "1920x1080",
+        "-framerate",
+        "60",
+        "-i",
+        "pipe:0",
+        "-an",
+    ]);
+    match selected {
+        EncoderKind::Nvenc => {
+            command.args([
                 "-c:v",
                 "h264_nvenc",
                 "-preset",
@@ -341,15 +413,27 @@ fn record(
                 "bt709",
                 "-color_range",
                 "tv",
-                "-movflags",
-                "+faststart",
-                "-b:v",
-            ])
-            .arg(format!("{bitrate}k"))
-            .arg(path)
-            .stdin(Stdio::piped())
-            .spawn()?,
-    );
+            ]);
+        }
+        EncoderKind::Vaapi(_) => {
+            // FFmpeg inserts a colour conversion for explicit colour tags that cannot
+            // consume VAAPI surfaces, so the VAAPI path only tags the range.
+            command.args([
+                "-vf",
+                "format=nv12,hwupload",
+                "-c:v",
+                "h264_vaapi",
+                "-color_range",
+                "tv",
+            ]);
+        }
+    }
+    command
+        .args(["-movflags", "+faststart", "-b:v"])
+        .arg(format!("{bitrate}k"))
+        .arg(path)
+        .stdin(Stdio::piped());
+    let mut encoder = Encoder(command.spawn()?);
     let mut input = encoder.0.stdin.take().ok_or_else(invalid_request)?;
     writeln!(stream, "ready")?;
     let (frames, queued) = mpsc::sync_channel::<(Vec<u8>, u64)>(ENCODER_QUEUE_DEPTH);
@@ -396,7 +480,7 @@ fn record(
                         Err(mpsc::TrySendError::Full(_)) => {
                             return Err(io::Error::new(
                                 io::ErrorKind::TimedOut,
-                                "NVENC input is full",
+                                "Hardware encoder input is full",
                             ));
                         }
                         Err(mpsc::TrySendError::Disconnected(_)) => {
@@ -418,7 +502,7 @@ fn record(
                 let _ = encoder.0.kill();
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    "NVENC input did not drain",
+                    "Hardware encoder input did not drain",
                 ));
             }
             std::thread::sleep(Duration::from_millis(10));

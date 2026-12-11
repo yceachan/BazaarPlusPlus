@@ -36,7 +36,7 @@ BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Ba
 
 ## 回放录屏
 
-社区版用 Unity 的 D3D11 GPU 转换 NV12，再由 Linux 主机的 FFmpeg 进行 H.264 硬件编码。需要能运行 `h264_nvenc` 的 Linux FFmpeg 和 NVIDIA 驱动。使用 **BazaarPlusPlus Proton → 启动游戏**，安装器会同时启动录制进程。成品按日期保存到 Linux 视频目录下的 `CombatReplayVideos`，默认是 `~/Videos/CombatReplayVideos`。普通回放无需 FFmpeg。
+社区版用 Unity 的 D3D11 GPU 转换 NV12，再由 Linux 主机的 FFmpeg 进行 H.264 硬件编码。录制主机优先使用 `h264_nvenc`（NVIDIA 驱动），不可用时回退到 `h264_vaapi`（AMD/Intel 的 Mesa VAAPI 驱动），自动选择 `/dev/dri/renderD*`，也可用 `BPP_VAAPI_DEVICE` 指定设备。使用 **BazaarPlusPlus Proton → 启动游戏**，安装器会同时启动录制进程。成品按日期保存到 Linux 视频目录下的 `CombatReplayVideos`，默认是 `~/Videos/CombatReplayVideos`。普通回放无需 FFmpeg。
 
 直接从 Steam 启动游戏时，可先在 Linux 终端启动主机录制进程。
 
