@@ -17,6 +17,7 @@ The fork checks the upstream Windows release version, installer SHA-256, and cur
 1. Download your package from [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases/latest).
    - Fedora x86_64 (RPM) uses `sudo dnf install ./filename.rpm`. To update a previously installed RPM, use `sudo dnf upgrade ./filename.rpm`.
    - Debian 12 amd64 (DEB) uses `sudo apt install ./filename.deb`.
+   - Arch Linux (AppImage) — download `*.AppImage`, make executable (`chmod +x ./filename.AppImage`), and run directly without installation; works on any Linux system.
 2. Close the game, search for `bpp` in the application menu, and open **BazaarPlusPlus Proton**. Confirm the Steam game directory and follow the installer prompts to install or update the mod.
 
 Once the mod is installed, you can launch the game in either of these ways.

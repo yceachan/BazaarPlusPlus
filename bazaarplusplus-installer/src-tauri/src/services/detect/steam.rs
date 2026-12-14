@@ -80,9 +80,15 @@ fn candidate_steam_paths() -> Vec<PathBuf> {
 
     #[cfg(target_os = "linux")]
     {
+        let home = dirs::home_dir();
         let roots = [
-            dirs::home_dir().map(|home| home.join(".steam/steam")),
+            home.clone().map(|home| home.join(".steam/steam")),
             dirs::data_dir().map(|data| data.join("Steam")),
+            // Flatpak Steam keeps its data under the sandbox home.
+            home.clone()
+                .map(|home| home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam")),
+            // Snap Steam keeps its data under the snap user directory.
+            home.map(|home| home.join("snap/steam/common/.local/share/Steam")),
         ];
         for path in roots.into_iter().flatten() {
             if let Ok(root) = path.canonicalize() {
@@ -229,7 +235,7 @@ pub(crate) fn detect_installation_paths() -> SteamInstallPaths {
     let game_path = steam_path
         .as_deref()
         .and_then(|path| get_game_path_from_detected_steam_roots(path, &steam_roots));
-    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
     let game_path = game_path.or_else(crate::services::game_path::find_existing_fallback_game_path);
     crate::services::debug_log!(
         "[detect::steam] detected startup paths steam_path={:?} game_path={:?}",

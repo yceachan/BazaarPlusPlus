@@ -6,7 +6,7 @@
     "beforeBundleCommand": null
   },
   "bundle": {
-    "targets": ["rpm"],
+    "targets": ["appimage", "deb", "rpm"],
     "createUpdaterArtifacts": false,
     "icon": ["icons/icon.png"],
     "linux": {

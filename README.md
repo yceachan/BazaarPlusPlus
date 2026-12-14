@@ -19,6 +19,7 @@ BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Ba
 1. 从 [社区 Releases](https://github.com/yceachan/BazaarPlusPlus/releases/latest) 下载对应安装包。
    - Fedora x86_64（RPM）使用 `sudo dnf install ./文件名.rpm`。已安装旧版 RPM 时，可用 `sudo dnf upgrade ./文件名.rpm` 更新。
    - Debian 12 amd64（DEB）使用 `sudo apt install ./文件名.deb`。
+   - Arch Linux（AppImage）下载 `*.AppImage`，赋予执行权限（`chmod +x ./文件名.AppImage`），直接运行，无需安装；在任意 Linux 系统上均可运行。
 2. 退出游戏，在系统应用菜单搜索 `bpp`，打开 **BazaarPlusPlus Proton**。确认 Steam 游戏目录后，按安装器提示安装或更新模组。
 
 模组安装完成后，可选两种启动方式。

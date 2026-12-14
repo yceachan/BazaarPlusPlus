@@ -107,7 +107,7 @@ pub(crate) fn fs_probe(probe: GamePathProbe, path: &Path) -> bool {
     }
 }
 
-#[cfg(any(target_os = "windows", target_os = "macos"))]
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 pub(crate) fn find_existing_fallback_game_path() -> Option<PathBuf> {
     let candidates = fallback_game_candidates();
     crate::services::debug_log!(
@@ -121,8 +121,11 @@ pub(crate) fn find_existing_fallback_game_path() -> Option<PathBuf> {
 
 pub(crate) fn fallback_game_candidates() -> Vec<PathBuf> {
     #[cfg_attr(
-        not(any(target_os = "macos", target_os = "windows")),
-        expect(unused_mut, reason = "only macOS and Windows have fallback game paths")
+        not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+        expect(
+            unused_mut,
+            reason = "only macOS, Windows and Linux have fallback game paths"
+        )
     )]
     let mut candidates = Vec::new();
 
@@ -132,6 +135,23 @@ pub(crate) fn fallback_game_candidates() -> Vec<PathBuf> {
             .map(|home| home.join("Library/Application Support/Steam/steamapps/common/The Bazaar"))
         {
             push_unique(&mut candidates, path);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        // The game is the Windows build under Proton, so its install lives in a
+        // Steam library. Flatpak Steam keeps its data under the sandbox home;
+        // Snap Steam keeps it under the snap user directory.
+        if let Some(home) = dirs::home_dir() {
+            for root in [
+                home.join(".local/share/Steam"),
+                home.join(".steam/steam"),
+                home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+                home.join("snap/steam/common/.local/share/Steam"),
+            ] {
+                push_unique(&mut candidates, root.join("steamapps/common/The Bazaar"));
+            }
         }
     }
 
@@ -163,7 +183,7 @@ pub(crate) fn fallback_game_candidates() -> Vec<PathBuf> {
     candidates
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn push_unique(paths: &mut Vec<PathBuf>, path: PathBuf) {
     if !paths.iter().any(|existing| existing == &path) {
         paths.push(path);
@@ -497,6 +517,19 @@ mod resolve_tests {
         for row in ROWS {
             run(row);
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_fallback_candidates_cover_steam_installations() {
+        let candidates = fallback_game_candidates();
+        assert!(!candidates.is_empty());
+        assert!(
+            candidates
+                .iter()
+                .any(|path| { path.ends_with("steamapps/common/The Bazaar",) }),
+            "expected at least one Steam library candidate ending in steamapps/common/The Bazaar"
+        );
     }
 
     #[test]
