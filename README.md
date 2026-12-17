@@ -49,7 +49,7 @@ bppinstaller --proton-replay-host "/absolute/path/to/The Bazaar"
 
 社区版以[上游正式发布](https://github.com/BazaarPlusPlus/BazaarPlusPlus/releases)为基线。[社区 CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) 验证 Linux 安装器和 Windows、macOS 正式服模组。各渠道的快照状态见运行摘要。
 
-[开发与验收](docs/development.md#fedora--steam-proton) · [Linux 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages)
+[开发与验收](docs/development.md#fedora--steam-proton) · [Linux 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [自建 Cloudflare R2 CI（含扫码登录分支）](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
 
 贡献请遵循《The Bazaar》的 [Mod Policy](https://www.playthebazaar.com/mod-policy)。
 
