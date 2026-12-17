@@ -41,7 +41,7 @@ Video export requires `ffmpeg` on the Linux host's `PATH` and hardware H.264 enc
 
 The community fork tracks [upstream releases](https://github.com/BazaarPlusPlus/BazaarPlusPlus/releases). [Community CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) tests the Linux installer and the Windows and macOS mods against the live game. The run summary lists snapshot availability by channel.
 
-[Development and testing](docs/development.md#fedora--steam-proton) · [Linux packaging](bazaarplusplus-installer/docs/release.md#proton-community-packages)
+[Development and testing](docs/development.md#fedora--steam-proton) · [Linux packaging](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [Cloudflare R2 CI setup (QR login branch, in Chinese)](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
 
 Contributions follow *The Bazaar*'s [Mod Policy](https://www.playthebazaar.com/mod-policy).
 
