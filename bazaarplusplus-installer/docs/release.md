@@ -43,6 +43,10 @@ On x86-64 Fedora with RPM tooling, run `just installer::proton-rpm`. Tauri write
 
 On Debian 12 amd64 with `dpkg-deb`, run `just installer::proton-deb`. The Debian build sets the runtime baseline for the bundled executable. Tauri writes the DEB to `src-tauri/target/release/bundle/deb/`. Check the package with `dpkg-deb --info <file.deb>` and verify installation and executable startup on Debian.
 
+#### Proton prototype AppImage
+
+On any x86-64 Linux host (including Arch), run `just installer::proton-appimage`. Tauri writes the AppImage to `src-tauri/target/release/bundle/appimage/`. Make it executable (`chmod +x`) and run it directly — no installation required; it works on any Linux system.
+
 Publish the packages and `SHA256SUMS` together in the community fork's Releases at the tested commit. Use `proton-v<VERSION>-r<N>` for community revisions of the same product version. The `v*` release trigger remains reserved for the official Product Release.
 
 ## Artifact And Upload Contract

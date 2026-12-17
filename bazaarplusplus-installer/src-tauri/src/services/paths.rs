@@ -143,9 +143,55 @@ pub fn game_cache_dir() -> Option<PathBuf> {
     } else if cfg!(target_os = "windows") {
         // Unity's persistentDataPath: LocalLow\<company>\<product>.
         Some(home.join("AppData/LocalLow/Tempo Storm/The Bazaar/prod/cache"))
+    } else if cfg!(target_os = "linux") {
+        // The Windows game runs under Steam Proton, so Unity's persistentDataPath
+        // lives inside the game's wine prefix in its compatdata directory.
+        linux_game_cache_dir(&home)
     } else {
         None
     }
+}
+
+/// The Bazaar's Steam AppID; its compatdata prefix is preferred over other
+/// prefixes that happen to hold a copy of the game's cache.
+const THE_BAZAAR_STEAM_APP_ID: &str = "1617400";
+const PROTON_CACHE_TAIL: &str = concat!(
+    "pfx/drive_c/users/steamuser/AppData/LocalLow/",
+    "Tempo Storm/The Bazaar/prod/cache"
+);
+
+/// Probes the default Steam roots for a Proton prefix holding the game cache.
+/// The primary AppID prefix wins; other prefixes are only checked by the
+/// presence of `GameData.db`, so a moved or renamed prefix still resolves.
+fn linux_game_cache_dir(home: &Path) -> Option<PathBuf> {
+    let steam_roots = [
+        home.join(".local/share/Steam"),
+        home.join(".steam/steam"),
+        // Flatpak Steam keeps its data under the sandbox home.
+        home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+        // Snap Steam keeps its data under the snap user directory.
+        home.join("snap/steam/common/.local/share/Steam"),
+    ];
+    for root in steam_roots {
+        let compatdata = root.join("steamapps/compatdata");
+        let game_cache = compatdata
+            .join(THE_BAZAAR_STEAM_APP_ID)
+            .join(PROTON_CACHE_TAIL);
+        if game_cache.join("GameData.db").is_file() {
+            return Some(game_cache);
+        }
+        for entry in std::fs::read_dir(&compatdata)
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let cache = entry.path().join(PROTON_CACHE_TAIL);
+            if cache.join("GameData.db").is_file() {
+                return Some(cache);
+            }
+        }
+    }
+    None
 }
 
 fn overlay_settings_base_dir() -> PathBuf {
@@ -158,4 +204,56 @@ pub fn overlay_settings_path() -> PathBuf {
     overlay_settings_base_dir()
         .join(INSTALLER_STATE_DIRECTORY)
         .join(OVERLAY_SETTINGS_FILE_NAME)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_cache_probe_prefers_the_bazaar_prefix() {
+        let home = tempfile::tempdir().unwrap();
+        let steam = home
+            .path()
+            .join(".local/share/Steam/steamapps/compatdata")
+            .join(THE_BAZAAR_STEAM_APP_ID)
+            .join(PROTON_CACHE_TAIL);
+        std::fs::create_dir_all(&steam).unwrap();
+        std::fs::write(steam.join("GameData.db"), "sqlite").unwrap();
+        assert_eq!(linux_game_cache_dir(home.path()), Some(steam));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_cache_probe_falls_back_to_any_prefix_with_the_cache() {
+        let home = tempfile::tempdir().unwrap();
+        let steam = home
+            .path()
+            .join(".steam/steam/steamapps/compatdata/renamed")
+            .join(PROTON_CACHE_TAIL);
+        std::fs::create_dir_all(&steam).unwrap();
+        std::fs::write(steam.join("GameData.db"), "sqlite").unwrap();
+        assert_eq!(linux_game_cache_dir(home.path()), Some(steam));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_cache_probe_requires_the_game_database() {
+        let home = tempfile::tempdir().unwrap();
+        let steam = home
+            .path()
+            .join(".local/share/Steam/steamapps/compatdata")
+            .join(THE_BAZAAR_STEAM_APP_ID)
+            .join(PROTON_CACHE_TAIL);
+        std::fs::create_dir_all(&steam).unwrap();
+        assert_eq!(linux_game_cache_dir(home.path()), None);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn non_linux_platforms_have_no_cache_probe() {
+        let home = tempfile::tempdir().unwrap();
+        assert_eq!(linux_game_cache_dir(home.path()), None);
+    }
 }
