@@ -29,11 +29,11 @@ On macOS, producer inputs are arm64, deployment target 12.0, system-linked, ABI-
 
 ### Proton community packages
 
-RPM and DEB bundle the same community Payload, including the D3D11 capture plugin and the Linux recording host. The [recording setup](../../README.md#回放录屏) covers the runtime FFmpeg requirement.
+RPM, DEB and AppImage bundle the same community Payload, including the D3D11 capture plugin and the Linux recording host. The [recording setup](../../README.md#回放录屏) covers the runtime FFmpeg requirement.
 
 Install the [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux), `7zip`, the locked workspace toolchains and LLVM-MinGW on the build host. Set `BPP_MANAGED_PATH` to the Windows game's `TheBazaar_Data/Managed` directory. For LLVM-MinGW, add the tools to PATH or set `BPP_PROTON_CXX` to the absolute compiler path. From the repository root, run `bun install --frozen-lockfile` and `just installer::check`.
 
-Both package recipes run `proton-prepare`. The Windows Platform Release Manifest, Steam Game Status and `windows-online` lock must agree with the checkout's version and game assembly digest. The script checks the upstream installer size and SHA-256 before extracting its Payload and building the community Mod.
+All three package recipes run `proton-prepare`. The Windows Platform Release Manifest, Steam Game Status and `windows-online` lock must agree with the checkout's version and game assembly digest. The script checks the upstream installer size and SHA-256 before extracting its Payload and building the community Mod.
 
 #### Proton prototype RPM
 
@@ -45,7 +45,7 @@ On Debian 12 amd64 with `dpkg-deb`, run `just installer::proton-deb`. The Debian
 
 #### Proton prototype AppImage
 
-On any x86-64 Linux host (including Arch), run `just installer::proton-appimage`. Tauri writes the AppImage to `src-tauri/target/release/bundle/appimage/`. Make it executable (`chmod +x`) and run it directly — no installation required; it works on any Linux system.
+On an x86-64 Linux build host, run `just installer::proton-appimage`. Tauri writes the bundle to `src-tauri/target/release/bundle/appimage/`. Check startup on each target distribution using the [AppImage instructions](../../README_en.md#install). Record whether the test used a FUSE mount or extraction.
 
 Publish the packages and `SHA256SUMS` together in the community fork's Releases at the tested commit. Use `proton-v<VERSION>-r<N>` for community revisions of the same product version. The `v*` release trigger remains reserved for the official Product Release.
 
