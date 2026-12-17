@@ -53,7 +53,8 @@ jobs:
       mod-macos: ${{ steps.scope.outputs.mod-macos }}
       mod-windows: ${{ steps.scope.outputs.mod-windows }}
       mod-android: ${{ steps.scope.outputs.mod-android }}
-      private-mod-checks: ${{ !github.event.repository.fork || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+      # Community pushes and PRs use community-mod-checks.yml for online snapshots.
+      private-mod-checks: ${{ !github.event.repository.fork || github.event_name == 'workflow_dispatch' }}
       android: ${{ steps.scope.outputs.android }}
       macos-icon: ${{ steps.scope.outputs.macos-icon }}
       plan: ${{ steps.scope.outputs.plan }}

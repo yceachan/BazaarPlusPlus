@@ -1,9 +1,9 @@
-name: Community / Mod checks
+name: Community / Proton and online Mod
 
 on:
   pull_request:
   push:
-    branches: [master, codex/linux-proton-rpm]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,84 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: bazaarplusplus-mod/global.json
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: just@1.58.0
       - run: just mod::test-core --without-android-host
+      - name: Community snapshot coverage
+        if: always()
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### 社区 CI · 6.6.0
+
+          游戏程序集仅验证正式服。外部 PR 先跑公开检查，维护者在社区仓库的候选分支运行私有快照测试。
+
+          | 渠道 | 用途 | 社区 R2 状态（6.6.0 基线） |
+          | --- | --- | --- |
+          | online | 正式服 | ✅ Windows、macOS 已上传并回读验证 |
+          | staging | 内部预览服 | ❌ 缺失 |
+          | ptr | 公开测试服 | ❌ 缺失 |
+
+          本次结果见各平台的 online 任务。上游完整矩阵保留在 CI / Checks 的手动 mod/all 检查中。
+          EOF
+
+  mod-online:
+    if: github.repository == 'yceachan/BazaarPlusPlus' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    name: Mod (${{ matrix.platform }} online)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-latest
+          - platform: macos
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: bazaarplusplus-mod/global.json
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: just@1.58.0
+      - name: Fetch and verify the online snapshot
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: just mod::fetch ${{ matrix.platform }} online
+      - run: just verify mod::check mod::test
+      - run: just verify mod::test-performance
+
+  linux-installer:
+    if: github.repository == 'yceachan/BazaarPlusPlus'
+    name: Proton installer (Linux Rust tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Tauri dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: bazaarplusplus-installer/src-tauri
+          cache-bin: false
+      - name: Test the Linux installer without release resources
+        working-directory: bazaarplusplus-installer/src-tauri
+        env:
+          TAURI_CONFIG: '{"bundle":{"resources":[]}}'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: cargo test --locked

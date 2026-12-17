@@ -172,15 +172,17 @@ fn linux_game_cache_dir(home: &Path) -> Option<PathBuf> {
         // Snap Steam keeps its data under the snap user directory.
         home.join("snap/steam/common/.local/share/Steam"),
     ];
-    for root in steam_roots {
-        let compatdata = root.join("steamapps/compatdata");
+    let libraries = steam_roots.map(|root| root.join("steamapps/compatdata"));
+    for compatdata in &libraries {
         let game_cache = compatdata
             .join(THE_BAZAAR_STEAM_APP_ID)
             .join(PROTON_CACHE_TAIL);
         if game_cache.join("GameData.db").is_file() {
             return Some(game_cache);
         }
-        for entry in std::fs::read_dir(&compatdata)
+    }
+    for compatdata in libraries {
+        for entry in std::fs::read_dir(compatdata)
             .into_iter()
             .flatten()
             .flatten()
@@ -214,9 +216,15 @@ mod tests {
     #[test]
     fn linux_cache_probe_prefers_the_bazaar_prefix() {
         let home = tempfile::tempdir().unwrap();
+        let stale = home
+            .path()
+            .join(".local/share/Steam/steamapps/compatdata/renamed")
+            .join(PROTON_CACHE_TAIL);
+        std::fs::create_dir_all(&stale).unwrap();
+        std::fs::write(stale.join("GameData.db"), "old").unwrap();
         let steam = home
             .path()
-            .join(".local/share/Steam/steamapps/compatdata")
+            .join(".var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/compatdata")
             .join(THE_BAZAAR_STEAM_APP_ID)
             .join(PROTON_CACHE_TAIL);
         std::fs::create_dir_all(&steam).unwrap();
