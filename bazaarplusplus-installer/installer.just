@@ -72,6 +72,15 @@ proton-rpm: proton-prepare
 proton-deb: proton-prepare
     bun run tauri build --bundles deb -- --locked
 
+# Build all Linux bundle formats (AppImage, Debian and RPM) with the verified
+# Windows Payload. Covers native Steam, Flatpak Steam and Snap Steam installs.
+proton-linux: proton-prepare
+    bun run tauri build --bundles appimage,deb,rpm -- --locked
+
+# Build the AppImage bundle (portable single-file installer).
+proton-appimage: proton-prepare
+    bun run tauri build --bundles appimage -- --locked
+
 # Format installer sources in place.
 fmt:
     bun run format
