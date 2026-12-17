@@ -6,21 +6,19 @@
 
 BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Bazaar》的 x86-64 Linux 用户。在线服务和[数据上传规则](https://github.com/BazaarPlusPlus/BazaarPlusPlus#功能)沿用上游。
 
-## 适配
-
-**安装器在 Linux 上原生运行，游戏和游戏内模组在 Steam Proton 中运行。**
-
-1. **Linux 安装器。** RPM 和 DEB 提供同一个原生 Tauri 启动器，带系统应用菜单入口。它识别 Steam 游戏库，把社区 BPP 插件和上游 Windows 版的 BepInEx、依赖装进游戏目录。 [安装说明](#安装)
-2. **Proton 加载模组。** Proton 加载 BepInEx 提供的 `winhttp.dll`，由 BepInEx 加载 BPP。游戏内继续使用上游在线服务。
-3. **随上游更新。** 社区 fork 跟随上游 `master`。构建社区安装包前，先核对官方 Windows 发布版本、安装包 SHA‑256 和当前 Steam 游戏程序集摘要。匹配后用社区编译的插件组装 Payload，再分别打包和验证。
-
 ## 安装
 
-1. 从 [社区 Releases](https://github.com/yceachan/BazaarPlusPlus/releases/latest) 下载对应安装包。
-   - Fedora x86_64（RPM）使用 `sudo dnf install ./文件名.rpm`。已安装旧版 RPM 时，可用 `sudo dnf upgrade ./文件名.rpm` 更新。
-   - Debian 12 amd64（DEB）使用 `sudo apt install ./文件名.deb`。
-   - Other Linux（AppImage）下载 `*.AppImage`，赋予执行权限（`chmod +x ./文件名.AppImage`），直接运行，无需安装；在任意 Linux 系统上均可运行。
-2. 退出游戏，在系统应用菜单搜索 `bpp`，打开 **BazaarPlusPlus Proton**。确认 Steam 游戏目录后，按安装器提示安装或更新模组。
+安装器在 Linux 上原生运行。它会查找原生 Steam、Flatpak Steam 和 Snap Steam 的游戏库，将 BepInEx 和社区版 BPP 装到游戏目录。游戏和模组都由 Steam Proton 运行。
+
+退出游戏，从 [社区 Releases](https://github.com/yceachan/BazaarPlusPlus/releases) 选择一个 x86-64 安装包。将命令中的文件名换成实际下载的文件名。
+
+| 格式 | 安装与启动 |
+| --- | --- |
+| Fedora RPM | 首次安装用 `sudo dnf install ./文件名.rpm`，更新用 `sudo dnf upgrade ./文件名.rpm`。 |
+| Debian 12 DEB | 安装或更新用 `sudo apt install ./文件名.deb`。 |
+| AppImage | 执行 `chmod +x ./文件名.AppImage`，再运行 `./文件名.AppImage`。若 FUSE 挂载失败，可用 `./文件名.AppImage --appimage-extract-and-run`。 |
+
+使用 RPM 或 DEB 时，在应用菜单搜索 `bpp`，打开 **BazaarPlusPlus Proton**。AppImage 会直接打开安装器。确认游戏目录后，按提示安装或更新模组。
 
 模组安装完成后，可选两种启动方式。
 
@@ -33,23 +31,25 @@ BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Ba
 
 主菜单出现「卡牌图鉴」即表示模组已加载。
 
-> 6.5.1-r2 的验证主机是 Fedora 44。RPM 在 Fedora 上构建和验包。DEB 通过 Bubblewrap（`bwrap`）进入 Debian 12 用户空间构建，并在该环境完成安装和命令行启动检查。游戏内回放录屏在 Fedora 的 Steam Proton 环境实测。
-
 ## 回放录屏
 
-社区版用 Unity 的 D3D11 GPU 转换 NV12，再由 Linux 主机的 FFmpeg 进行 H.264 硬件编码。录制主机优先使用 `h264_nvenc`（NVIDIA 驱动），不可用时回退到 `h264_vaapi`（AMD/Intel 的 Mesa VAAPI 驱动），自动选择 `/dev/dri/renderD*`，也可用 `BPP_VAAPI_DEVICE` 指定设备。使用 **BazaarPlusPlus Proton → 启动游戏**，安装器会同时启动录制进程。成品按日期保存到 Linux 视频目录下的 `CombatReplayVideos`，默认是 `~/Videos/CombatReplayVideos`。普通回放无需 FFmpeg。
+普通回放无需 FFmpeg。要导出视频，请在 Linux 主机上安装 FFmpeg，确保安装器能从 `PATH` 找到 `ffmpeg`，并确认显卡驱动支持 H.264 硬件编码。
 
-直接从 Steam 启动游戏时，可先在 Linux 终端启动主机录制进程。
+录制进程优先尝试 NVIDIA NVENC（`h264_nvenc`）。若不可用，再依次探测 AMD 或 Intel 的 VA-API 设备（`h264_vaapi`）。可用 `BPP_VAAPI_DEVICE=/dev/dri/renderD128` 指定 VA-API 设备，NVENC 仍然优先。使用 `vainfo` 检查驱动时，H.264 配置下应有编码入口，例如 `VAEntrypointEncSlice`。
+
+从安装器点击「启动游戏」会同时启动录制进程。直接从 Steam 启动时，可以先在终端运行以下命令。AppImage 用户将 `bppinstaller` 换成 AppImage 文件路径。
 
 ```sh
 bppinstaller --proton-replay-host "/absolute/path/to/The Bazaar"
 ```
 
+视频按日期保存到 Linux 视频目录下的 `CombatReplayVideos`，通常是 `~/Videos/CombatReplayVideos`。
+
 ## 维护
 
-本分支跟随上游 `master`。维护者通过 Dot 汇总上游提交、桌面发布和 Steam 游戏兼容状态。上游 Windows Payload 与当前 Steam 游戏版本匹配后，验证并发布社区安装包。
+社区版以[上游正式发布](https://github.com/BazaarPlusPlus/BazaarPlusPlus/releases)为基线。[社区 CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) 验证 Linux 安装器和 Windows、macOS 正式服模组。各渠道的快照状态见运行摘要。
 
-[开发与验收](docs/development.md#fedora--steam-proton) · [RPM 与 DEB 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages)
+[开发与验收](docs/development.md#fedora--steam-proton) · [Linux 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages)
 
 贡献请遵循《The Bazaar》的 [Mod Policy](https://www.playthebazaar.com/mod-policy)。
 

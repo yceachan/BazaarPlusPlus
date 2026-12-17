@@ -80,10 +80,10 @@ just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 
 ### Fedora / Steam Proton
 
-> 社区维护分支跟随官方 `master`。Linux 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。共享 Mod 改动依旧走桌面和 Android 各自的验证入口。
+> 社区版本以官方发布标签为基线。Linux 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。社区 CI 的正式服快照由维护者上传，GitHub Actions 只读访问私有桶 `bazaarplusplus-game-libs`。外部 PR 经审阅后，在社区仓库的候选分支手动运行 [Community / Proton and online Mod](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml)。
 
-1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。每次同步都在干净的社区维护分支执行 `git fetch upstream master`、`git rebase upstream/master`，继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游 Windows、macOS 和 Android 的发布流程见[产品发布](release.md)。
-2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，按第 3 步准备 `Managed/` 后，以 `BPP_MANAGED_PATH="$managed" just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，RPM、DEB 构建和社区发布见 [Proton 社区打包](../bazaarplusplus-installer/docs/release.md#proton-community-packages)。
+1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。在干净的候选分支上执行 `git fetch upstream tag <版本号>`、`git rebase <版本号>`，继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游 Windows、macOS 和 Android 的发布流程见[产品发布](release.md)。
+2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，按第 3 步准备 `Managed/` 后，以 `BPP_MANAGED_PATH="$managed" just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，Linux 打包和社区发布见 [Proton 社区打包](../bazaarplusplus-installer/docs/release.md#proton-community-packages)。
 3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Linux 主机可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的社区安装包。修改 Proton 录屏原生插件后，重新执行第 2 步构建社区 Payload。
 
 ```bash
