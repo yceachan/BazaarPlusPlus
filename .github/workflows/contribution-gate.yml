@@ -1,0 +1,84 @@
+name: Community / Contribution gate
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, reopened]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  approve:
+    if: >-
+      github.repository == 'yceachan/BazaarPlusPlus' &&
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      github.event.comment.body == 'show me the code'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { issue, comment, repository } = context.payload;
+            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...context.repo, username: comment.user.login,
+            });
+            if (!['admin', 'maintain', 'write'].includes(reviewer.permission)) return;
+
+            const { id, login } = issue.user;
+            const file = { ...context.repo, path: '.github/approved-contributors.json' };
+            const { data } = await github.rest.repos.getContent({ ...file, ref: repository.default_branch });
+            const approved = JSON.parse(Buffer.from(data.content, 'base64').toString());
+            if (!Object.hasOwn(approved, id)) {
+              approved[id] = login;
+              await github.rest.repos.createOrUpdateFileContents({
+                ...file, branch: repository.default_branch, sha: data.sha,
+                message: `Approve @${login} for pull requests (#${issue.number})`,
+                content: Buffer.from(JSON.stringify(approved, null, 2) + '\n').toString('base64'),
+              });
+            }
+            await github.rest.reactions.createForIssueComment({
+              ...context.repo, comment_id: comment.id, content: 'rocket',
+            });
+
+  check:
+    if: github.repository == 'yceachan/BazaarPlusPlus' && github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Read only the default branch list. Never check out or run the PR head.
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { pull_request: pr, repository } = context.payload;
+            const { data } = await github.rest.repos.getContent({
+              ...context.repo, path: '.github/approved-contributors.json', ref: repository.default_branch,
+            });
+            const approved = JSON.parse(Buffer.from(data.content, 'base64').toString());
+            if (context.eventName === 'workflow_dispatch') {
+              core.info(`Loaded ${Object.keys(approved).length} approved accounts.`);
+              return;
+            }
+            const { id, login } = pr.user;
+            if (login === 'dependabot[bot]' || Object.hasOwn(approved, id)) return;
+            const { data: author } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...context.repo, username: login,
+            });
+            if (['admin', 'maintain', 'write'].includes(author.permission)) return;
+
+            await github.rest.pulls.update({ ...context.repo, pull_number: pr.number, state: 'closed' });
+            if (context.payload.action === 'opened') {
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: pr.number,
+                body: [
+                  '感谢贡献！请先在 [Issue](https://github.com/yceachan/BazaarPlusPlus/issues) 里介绍动机和设计，可以直接附上这个 PR 的链接。维护者回复 `show me the code` 并出现 🚀 后，就可以重新打开这个 PR。账号只需批准一次。',
+                  'Thanks for contributing! Please open an [issue](https://github.com/yceachan/BazaarPlusPlus/issues) describing your motivation and design. Feel free to link this PR. Once a maintainer replies `show me the code` and the bot reacts with 🚀, you can reopen this PR. Approval carries over to future PRs.',
+                ].join('\n\n'),
+              });
+            }
