@@ -77,8 +77,8 @@ jobs:
               await github.rest.issues.createComment({
                 ...context.repo, issue_number: pr.number,
                 body: [
-                  '感谢贡献！请先在 [Issue](https://github.com/yceachan/BazaarPlusPlus/issues) 里介绍动机和设计，可以直接附上这个 PR 的链接。维护者回复 `show me the code` 并出现 🚀 后，就可以重新打开这个 PR。账号只需批准一次。',
-                  'Thanks for contributing! Please open an [issue](https://github.com/yceachan/BazaarPlusPlus/issues) describing your motivation and design. Feel free to link this PR. Once a maintainer replies `show me the code` and the bot reacts with 🚀, you can reopen this PR. Approval carries over to future PRs.',
+                  '感谢贡献！请先在 [Issue](https://github.com/yceachan/BazaarPlusPlus/issues) 里介绍动机和设计，可以直接附上这个 PR 的链接。维护者回复 `show me the code` 并出现 🚀 后，你可以请维护者重开这个 PR，也可以从原分支提交新 PR。账号只需批准一次。',
+                  'Thanks for contributing! Please open an [issue](https://github.com/yceachan/BazaarPlusPlus/issues) describing your motivation and design. Feel free to link this PR. Once a maintainer replies `show me the code` and the bot reacts with 🚀, ask a maintainer to reopen this PR or open a new one from the same branch. Approval carries over to future PRs.',
                 ].join('\n\n'),
               });
             }
