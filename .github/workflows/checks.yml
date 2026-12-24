@@ -6,6 +6,8 @@ on:
   # wrapper/deps, Mod NuGet) so merges do not re-run PR checks redundantly.
   push:
     branches: [master]
+    # Community release tags run the native macOS installer and icon checks.
+    tags: ['proton-v*']
     paths:
       - bazaarplusplus-installer/rust-toolchain.toml
       - bazaarplusplus-installer/src-tauri/**
@@ -20,7 +22,7 @@ on:
         options: [full, installer, card-catalog, mod]
         default: full
       platform:
-        description: Native platforms to verify
+        description: Native platforms to verify (community macOS requires a proton-v* tag)
         type: choice
         options: [all, macos, windows, android]
         default: all

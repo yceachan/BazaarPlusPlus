@@ -39,7 +39,7 @@ Video export requires `ffmpeg` on the Linux host's `PATH` and hardware H.264 enc
 
 ## Maintenance
 
-The community fork tracks the [upstream Windows release](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json). [Community CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) tests the Linux installer and the Windows and macOS mods against the live game. The run summary lists which snapshot channels the workflow checks.
+The community fork tracks the [upstream Windows release](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json). [Community CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) tests the Linux installer and the Windows mod against the live game. Release builds also run macOS checks.
 
 [Development and testing](docs/development.md#linux-steam-proton) · [Linux packaging](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [Cloudflare R2 CI setup (QR login branch, in Chinese)](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
 

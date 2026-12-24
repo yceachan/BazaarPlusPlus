@@ -47,7 +47,7 @@ On Debian 12 amd64 with `dpkg-deb`, run `just installer::proton-deb`. The Debian
 
 On an x86-64 Linux build host, run `just installer::proton-appimage`. Tauri writes the bundle to `src-tauri/target/release/bundle/appimage/`. Check startup on each target distribution using the [AppImage instructions](../../README_en.md#install). Record whether the test used a FUSE mount or extraction.
 
-Publish the packages and `SHA256SUMS` together in the community fork's Releases at the tested commit. Use `proton-v<VERSION>-r<N>` for community revisions of the same product version. The `v*` release trigger remains reserved for the official Product Release.
+Push the `proton-v<VERSION>` tag at the candidate commit to start the [community release checks](../../docs/development.md#linux-steam-proton). Review the results before publishing the packages and `SHA256SUMS` together in the community fork's Releases. Use `proton-v<VERSION>-r<N>` for community revisions of the same product version. The `v*` release trigger remains reserved for the official Product Release.
 
 ## Artifact And Upload Contract
 
