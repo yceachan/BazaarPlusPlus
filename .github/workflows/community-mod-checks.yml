@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: community-mod-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   mod-core:
     if: github.repository == 'yceachan/BazaarPlusPlus'
@@ -32,18 +36,17 @@ jobs:
       - name: Community snapshot coverage
         if: always()
         run: |
+          printf '### 社区 CI · %s\n\n' "$(cat VERSION)" >> "$GITHUB_STEP_SUMMARY"
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
-          ### 社区 CI · 6.6.0
-
           游戏程序集仅验证正式服。外部 PR 先跑公开检查，维护者在社区仓库的候选分支运行私有快照测试。
 
-          | 渠道 | 用途 | 社区 R2 状态（6.6.0 基线） |
+          | 渠道 | 用途 | 本流程的快照检查 |
           | --- | --- | --- |
-          | online | 正式服 | ✅ Windows、macOS 已上传并回读验证 |
-          | staging | 内部预览服 | ❌ 缺失 |
-          | ptr | 公开测试服 | ❌ 缺失 |
+          | online | 正式服 | 见 Windows 和 macOS 的 online 任务结果 |
+          | staging | 内部预览服 | 未覆盖 |
+          | ptr | 公开测试服 | 未覆盖 |
 
-          本次结果见各平台的 online 任务。上游完整矩阵保留在 CI / Checks 的手动 mod/all 检查中。
+          上游完整矩阵保留在 CI / Checks 的手动 mod/all 检查中。
           EOF
 
   mod-online:

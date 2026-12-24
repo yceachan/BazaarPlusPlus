@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Upstream BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-![Version](https://img.shields.io/badge/version-6.6.0-6dd9a0?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.7.1-6dd9a0?style=flat-square)
 
 This unofficial community fork packages BazaarPlusPlus for x86-64 Linux systems running *The Bazaar* through Steam Proton. It uses the upstream online services and [data upload policy](https://github.com/BazaarPlusPlus/BazaarPlusPlus/blob/master/README_en.md#features).
 
@@ -39,9 +39,9 @@ Video export requires `ffmpeg` on the Linux host's `PATH` and hardware H.264 enc
 
 ## Maintenance
 
-The community fork tracks [upstream releases](https://github.com/BazaarPlusPlus/BazaarPlusPlus/releases). [Community CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) tests the Linux installer and the Windows and macOS mods against the live game. The run summary lists snapshot availability by channel.
+The community fork tracks the [upstream Windows release](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json). [Community CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) tests the Linux installer and the Windows and macOS mods against the live game. The run summary lists which snapshot channels the workflow checks.
 
-[Development and testing](docs/development.md#fedora--steam-proton) · [Linux packaging](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [Cloudflare R2 CI setup (QR login branch, in Chinese)](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
+[Development and testing](docs/development.md#linux-steam-proton) · [Linux packaging](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [Cloudflare R2 CI setup (QR login branch, in Chinese)](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
 
 ## Contributing
 

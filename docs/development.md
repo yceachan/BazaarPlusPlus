@@ -34,7 +34,7 @@ just mod::fetch macos online      # Windows 用 windows
 
 - 显式 `-p:ManagedPath`（或 `config.toml` `[machine]` 的 `BPP_MANAGED_PATH`）绕过锁解析，但只是换一种取包方式，不是换一套程序集：`mod::check` 里的 `lock-check` 对 `BPP_MANAGED_PATH`（未设时为 `ManagedPath.props` 解析出的目录）核对，版本串被某个锁条目记录而 sha256 不一致即失败，不被任何条目记录只告警，只写在命令行上的 `-p:ManagedPath` 不经过这项核对；`release::prepare` 则直接拒绝不对应任何锁条目的目录。
 - 锁条目为空时 `mod::lock-check` 和 `release::check` 只告警；构建仍须解析所选渠道的锁条目，不会借用其他渠道的条目。
-- Linux 上 `ManagedPath.props` 默认取 macos 锁条目供云端源码检查。云端 Claude session 由 `.claude/hooks/session-start.sh` 在启动时执行 `just mod::fetch macos online`，凭据来自云端环境变量 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`；Windows 实机开发见 [Fedora / Steam Proton](#fedora--steam-proton)。
+- Linux 上 `ManagedPath.props` 默认取 macos 锁条目供云端源码检查。云端 Claude session 由 `.claude/hooks/session-start.sh` 在启动时执行 `just mod::fetch macos online`，凭据来自云端环境变量 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`；Linux 实机开发见 [Linux Steam Proton](#linux-steam-proton)。
 - installer 的 Rust 代码在 Linux 上也能编译并跑 `installer::check`、`installer::test`，前提是装好 [Tauri 的 Linux 系统依赖](https://tauri.app/start/prerequisites/)（云端由环境的 setup script 安装）。只在 macOS 或 Windows 上用到的代码要按平台加 `cfg`，否则 Linux 上的 Clippy 会报未使用；靠文件权限位制造失败的测试在 root 下用 `test_support::permission_bits_are_bypassed` 跳过。macOS 与 Windows 的实际行为仍由 CI 的对应 lane 验证。
 - 锁只通过 PR 推进。桌面条目由 `.github/workflows/steam-snapshot-watch.yml` 自动采集，它定时按渠道比较 Steam buildid 和锁，有实际变化时开 PR 并把 Mod 检查结果写进正文，由人合并。手动采集用 `just mod::steam-capture <platform> <channel>`，不需要本机安装游戏（[ADR 0004](adr/0004-snapshot-lock.md)）。没有 Steam 登录时，在挂了对应 Steam 分支的机器上 `just mod::snapshot`。两种方式都要再 `just mod::publish <platform> <channel>` 上传私有存储，然后提交锁文件。
 - Steam 凭据由操作员提供，存在配置目录的 `keys/`：`just mod::steam-login` 在终端登录并写入 `steam-snapshot-login.json`；`steam-beta-passwords.json` 是一个 JSON 对象，键是 Steam 分支名，值是访问代码。`just secrets-sync` 把它们写入 `steam` GitHub Environment，这个 Environment 只允许 `master` 部署。任务报告登录或访问代码被拒绝时，更新对应文件并重新同步。
@@ -78,11 +78,11 @@ Windows 在 Git Bash 中执行 just，`bash`、`just` 和语言工具链都要�
 just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 ```
 
-### Fedora / Steam Proton
+### Linux Steam Proton
 
 > 社区版本以官方发布标签为基线。Linux 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。社区 CI 的正式服快照由维护者上传，GitHub Actions 只读访问私有桶 `bazaarplusplus-game-libs`。外部 PR 经审阅后，在社区仓库的候选分支手动运行 [Community / Proton and online Mod](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml)。
 
-1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。在干净的候选分支上执行 `git fetch upstream tag <版本号>`、`git rebase <版本号>`，继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游 Windows、macOS 和 Android 的发布流程见[产品发布](release.md)。
+1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。从 [Windows 发布清单](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json) 读取 `version` 和 `gitCommit`，用 `git ls-remote --tags upstream` 确认对应标签的完整名称（如 `v6.7.1`）。在干净的候选分支上执行 `git fetch upstream tag <标签>`，核对 `git rev-parse <标签>^{commit}` 与 `gitCommit` 一致后执行 `git rebase --rebase-merges <标签>`。继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游发布流程见[产品发布](release.md)。
 2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，按第 3 步准备 `Managed/` 后，以 `BPP_MANAGED_PATH="$managed" just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，Linux 打包和社区发布见 [Proton 社区打包](../bazaarplusplus-installer/docs/release.md#proton-community-packages)。
 3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Linux 主机可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的社区安装包。修改 Proton 录屏原生插件后，重新执行第 2 步构建社区 Payload。
 
