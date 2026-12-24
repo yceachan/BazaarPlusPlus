@@ -118,6 +118,52 @@ public sealed class LiveBuildPanelStateTests
     }
 
     [Fact]
+    public void MonsterItemCombinesWithStashForOneOpeningOnly()
+    {
+        var (state, _) = Create();
+        var live = new LiveCardSnapshotSet(
+            CardHero.Vanessa,
+            shopItems: [new LiveCardSnapshot { TemplateId = CardB }],
+            boardItems: [],
+            stashItems: [new LiveCardSnapshot { TemplateId = CardC, SocketId = 0 }]
+        );
+        var item = new LiveCardRead(
+            "monster-a",
+            CardA,
+            CardTier.Gold,
+            CardSize.Medium,
+            CardEnchantment.Icy,
+            null,
+            new Dictionary<string, int> { ["DamageAmount"] = 10 }
+        );
+
+        state.Open(live, [], item);
+        var opened = state.BuildSnapshot();
+        Assert.Equal(new[] { CardA, CardB }, opened.Shop.Cards.Select(card => card.TemplateId));
+        var preview = opened.Shop.Cards[0];
+        Assert.Equal(CardTier.Gold, preview.Tier);
+        Assert.Equal(2, preview.DisplaySpan);
+        Assert.Equal(CardEnchantment.Icy, preview.EnchantmentType);
+        Assert.Equal(10, preview.Attributes["DamageAmount"]);
+        Assert.Equal(CardA, Assert.Single(opened.CandidateTemplateIds));
+        Assert.Equal(2, opened.RecommendationCount);
+
+        state.ToggleCandidate(CardC);
+        var combined = state.BuildSnapshot();
+        Assert.Equal(2, combined.CandidateTemplateIds.Count);
+        Assert.Equal(1, combined.RecommendationCount);
+        Assert.Equal(2, combined.Recommendation!.MatchedCardCount);
+        state.ToggleCandidate(CardC);
+        Assert.Equal(2, state.BuildSnapshot().RecommendationCount);
+
+        state.Close();
+        state.Open(live, []);
+        var reopened = state.BuildSnapshot();
+        Assert.Equal(CardB, Assert.Single(reopened.Shop.Cards).TemplateId);
+        Assert.Empty(reopened.CandidateTemplateIds);
+    }
+
+    [Fact]
     public void CloseClearsTheSelection()
     {
         var (state, _) = Create();
