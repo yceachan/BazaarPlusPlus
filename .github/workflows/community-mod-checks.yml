@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [master]
+    tags: ['proton-v*']
   workflow_dispatch:
 
 permissions:
@@ -42,11 +43,11 @@ jobs:
 
           | 渠道 | 用途 | 本流程的快照检查 |
           | --- | --- | --- |
-          | online | 正式服 | 见 Windows 和 macOS 的 online 任务结果 |
+          | online | 正式服 | Windows，发布标签 `proton-v*` 另加 macOS |
           | staging | 内部预览服 | 未覆盖 |
           | ptr | 公开测试服 | 未覆盖 |
 
-          上游完整矩阵保留在 CI / Checks 的手动 mod/all 检查中。
+          在发布标签上手动运行 CI / Checks 的 mod/all 可验证完整矩阵。
           EOF
 
   mod-online:
@@ -55,12 +56,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: windows
-            runner: windows-latest
-          - platform: macos
-            runner: macos-26
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON(startsWith(github.ref, 'refs/tags/proton-v') && '["windows","macos"]' || '["windows"]') }}
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-26' || 'windows-latest' }}
     timeout-minutes: 45
     defaults:
       run:

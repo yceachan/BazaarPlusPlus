@@ -72,7 +72,7 @@ jobs:
           platforms="$(jq -c .platforms <<< "$state")"
           echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
           verify_platforms="$platforms"
-          if [[ "$STEAM_CHANNEL" == ptr && "$INCLUDE_MACOS_PTR" != true ]]; then
+          if [[ "$GITHUB_REPOSITORY" == yceachan/BazaarPlusPlus || ( "$STEAM_CHANNEL" == ptr && "$INCLUDE_MACOS_PTR" != true ) ]]; then
             verify_platforms="$(jq -c 'map(select(. != "macos"))' <<< "$platforms")"
           fi
           echo "verify_platforms=$verify_platforms" >> "$GITHUB_OUTPUT"
@@ -238,7 +238,7 @@ jobs:
             code:success) check="The Mod checks passed on: $(jq -r 'join(", ")' <<< "$VERIFIED_PLATFORMS")." ;;
             code:skipped)
               if [[ "$VERIFIED_PLATFORMS" == '[]' ]]; then
-                check='The ptr macOS verification lane was intentionally skipped, so no Mod check ran for this capture.'
+                check='macOS verification was intentionally skipped, so no Mod check ran for this capture.'
               else
                 check='The Mod checks of this channel did not finish; see the workflow run. The game may have changed what the Mod depends on, so an adaptation commit may belong on this branch.'
               fi

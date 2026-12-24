@@ -1075,3 +1075,54 @@ test('member pull requests run no lanes unless they change VERSION; bot and outs
     assert.equal(other.local, false, String(association));
   }
 });
+
+test('community desktop checks use Windows until a Proton release tag', () => {
+  const repository = 'yceachan/BazaarPlusPlus';
+  const push = {
+    repository,
+    eventName: 'push',
+    ref: 'refs/heads/master',
+    event: { before: 'a'.repeat(40), after: 'b'.repeat(40) },
+    runGit: () =>
+      'M\0bazaarplusplus-installer/src-tauri/src/lib.rs\0M\0bazaarplusplus-mod/src/BazaarPlusPlus/Plugin.cs\0'
+  };
+  assert.deepEqual(selected(planRun(push)), [
+    'installer-frontend',
+    'installer-windows',
+    'mod-windows'
+  ]);
+  for (const run of [
+    { ...push, dependencyProblems: ['History fetch failed'] },
+    { repository, eventName: 'workflow_dispatch', event: {} },
+    {
+      repository,
+      eventName: 'pull_request',
+      event: {
+        pull_request: {
+          head: { sha: push.event.after },
+          base: { sha: push.event.before }
+        }
+      },
+      runGit: ([command]: readonly string[]) =>
+        command === 'merge-base' ? push.event.before : 'M\0VERSION\0'
+    }
+  ]) {
+    assert.deepEqual(
+      selected(planRun(run)),
+      SCOPES.filter((job) => !job.includes('macos')).sort()
+    );
+  }
+
+  const ref = 'refs/tags/proton-v6.7.1-r2';
+  assert.deepEqual(selected(planRun({ ...push, ref, event: {} })), [
+    'installer-macos',
+    'macos-icon'
+  ]);
+  const manual = {
+    repository,
+    eventName: 'workflow_dispatch',
+    event: { inputs: { scope: 'mod', platform: 'macos' } }
+  };
+  assert.throws(() => planRun(manual), /proton-v/);
+  assert.deepEqual(selected(planRun({ ...manual, ref })), ['mod-macos']);
+});

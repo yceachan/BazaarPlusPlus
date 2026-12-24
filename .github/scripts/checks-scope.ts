@@ -40,6 +40,8 @@ export interface ChecksEvent {
 
 export interface PlanRunOptions {
   eventName?: string;
+  repository?: string;
+  ref?: string;
   event: ChecksEvent;
   cwd?: string;
   runGit?: (args: readonly string[]) => string;
@@ -670,16 +672,32 @@ export function readChanges(
 
 export function planRun({
   eventName,
+  repository,
+  ref,
   event,
   cwd,
   runGit,
   dependencyProblems = []
 }: PlanRunOptions): PlanRunResult {
+  const community = repository === 'yceachan/BazaarPlusPlus';
+  const releaseTag = ref?.startsWith('refs/tags/proton-v');
   const result = (
     plan: ChecksPlan,
     compatibility = false,
     local = false
   ): PlanRunResult => {
+    // Apply the same policy to classified, manual and conservative full runs.
+    // Keep the summary and job conditions on one effective plan.
+    if (community && !releaseTag) {
+      for (const project of ['installer', 'mod']) {
+        const windows = plan[`${project}-windows`];
+        const macos = plan[`${project}-macos`];
+        for (const reason of macos)
+          if (!windows.includes(reason)) windows.push(reason);
+        macos.length = 0;
+      }
+      plan['macos-icon'] = [];
+    }
     const desktop = ['mod-macos', 'mod-windows'].some(
       (scope) => plan[scope].length > 0
     );
@@ -690,12 +708,28 @@ export function planRun({
       local
     };
   };
+  if (
+    community &&
+    !releaseTag &&
+    eventName === 'workflow_dispatch' &&
+    event.inputs?.platform === 'macos'
+  )
+    throw new Error('Select a proton-v* release tag to run macOS checks.');
   if (dependencyProblems.length) {
     const reason = `Unregistered cross-project reference: ${dependencyProblems.join('; ')}`;
     // A partial manual request must not claim coverage when the dependency
     // boundary could not be verified. Automatic runs conservatively expand.
     if (eventName === 'workflow_dispatch') throw new Error(reason);
     return result(fullScope(reason), true);
+  }
+  if (community && releaseTag && eventName === 'push') {
+    // community-mod-checks.yml runs the online Mod matrix on this same tag.
+    const plan = Object.fromEntries(
+      SCOPES.map((scope) => [scope, []])
+    ) as ChecksPlan;
+    plan['installer-macos'] = ['Proton release tag'];
+    plan['macos-icon'] = ['Proton release tag'];
+    return result(plan);
   }
   if (eventName === 'workflow_dispatch')
     return result(manualScope(event.inputs), true);
@@ -758,6 +792,8 @@ if (import.meta.main) {
     dependencyProblems.push('History fetch failed');
   const { plan, compatibility, performance, local } = planRun({
     eventName: process.env.GITHUB_EVENT_NAME,
+    repository: process.env.GITHUB_REPOSITORY,
+    ref: process.env.GITHUB_REF,
     event,
     dependencyProblems
   });

@@ -47,7 +47,7 @@ bppinstaller --proton-replay-host "/absolute/path/to/The Bazaar"
 
 ## 维护
 
-社区版以[上游 Windows 正式版](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json)为基线。[社区 CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) 验证 Linux 安装器和 Windows、macOS 正式服模组。各渠道的检查范围见运行摘要。
+社区版以[上游 Windows 正式版](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json)为基线。[社区 CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) 日常验证 Linux 安装器和 Windows 正式服模组，发布时加测 macOS。
 
 [开发与验收](docs/development.md#linux-steam-proton) · [Linux 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [自建 Cloudflare R2 CI（含扫码登录分支）](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
 
