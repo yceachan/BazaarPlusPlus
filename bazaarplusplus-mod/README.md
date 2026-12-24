@@ -4,7 +4,7 @@
 
 ## 功能
 
-下列功能和快捷键说明适用于桌面版；Android 使用触控入口，支持范围见[仓库首页的功能列表](../README.md#功能)，交互细节见 [Android Host](docs/architecture/android-host.md)。
+下列功能和快捷键说明适用于桌面版；Android 使用触控入口，支持范围见[上游功能列表](https://github.com/BazaarPlusPlus/BazaarPlusPlus#功能)，交互细节见 [Android Host](docs/architecture/android-host.md)。
 
 **对局界面**
 
@@ -31,7 +31,7 @@
 
 桌面版用[安装器](https://bazaarplusplus.com/download)安装：mod 的 DLL、依赖和原生组件由仓库根目录的 Payload Inventory 定义，手动复制容易漏。首次运行后，配置文件生成于 `BepInEx/config/BazaarPlusPlus.cfg`。
 
-Android 从同一下载页获取独立的 BazaarPlusPlus Android App APK（`com.bazaarplusplus.android`，不修改官方游戏，在其进程内加载已安装的官方版 The Bazaar 与模组），安装步骤见[仓库首页](../README.md#下载与安装)。设置位于游戏自带的设置界面，配置保存在 `MelonLoader/UserData/BazaarPlusPlus.cfg`。
+Android 从同一下载页获取独立的 BazaarPlusPlus Android App APK（`com.bazaarplusplus.android`，不修改官方游戏，在其进程内加载已安装的官方版 The Bazaar 与模组），安装步骤见[上游安装说明](https://github.com/BazaarPlusPlus/BazaarPlusPlus#下载与安装)。设置位于游戏自带的设置界面，配置保存在 `MelonLoader/UserData/BazaarPlusPlus.cfg`。
 
 ## 从源码构建（开发者）
 

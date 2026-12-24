@@ -37,7 +37,7 @@ All three package recipes run `proton-prepare`. The Windows Platform Release Man
 
 #### Proton prototype RPM
 
-On x86-64 Fedora with RPM tooling, run `just installer::proton-rpm`. Tauri writes the package to `src-tauri/target/release/bundle/rpm/`. Verify it with `rpm -K --nosignature <file.rpm>` and run the [Steam Proton acceptance checks](../../docs/development.md#fedora--steam-proton).
+On x86-64 Fedora with RPM tooling, run `just installer::proton-rpm`. Tauri writes the package to `src-tauri/target/release/bundle/rpm/`. Verify it with `rpm -K --nosignature <file.rpm>` and run the [Steam Proton acceptance checks](../../docs/development.md#linux-steam-proton).
 
 #### Proton prototype DEB
 
