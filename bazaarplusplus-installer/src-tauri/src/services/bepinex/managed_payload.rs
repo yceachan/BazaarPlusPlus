@@ -27,16 +27,15 @@ impl ProductVersion {
 }
 
 pub(crate) fn installed_version_is_current(installed: &str, bundled: &str) -> bool {
-    #[cfg(target_os = "linux")]
-    if bundled.contains(".prod.proton.")
-        && ProductVersion::parse(installed) == ProductVersion::parse(bundled)
-    {
-        return installed == bundled;
-    }
     match (
         ProductVersion::parse(installed),
         ProductVersion::parse(bundled),
     ) {
+        // Debug deploys write a timestamped .dev marker. Only releases must match the Proton revision.
+        #[cfg(target_os = "linux")]
+        (Some(local), Some(package)) if local == package && bundled.contains(".prod.proton.") => {
+            installed == bundled || installed.ends_with(".dev")
+        }
         (Some(installed), Some(bundled)) => installed >= bundled,
         _ => false,
     }
@@ -425,6 +424,24 @@ pub(super) mod tests {
             "6.5.1.prod.proton.0123456789ab",
             "6.5.1.prod.proton.0123456789ab"
         ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn proton_accepts_a_local_dev_build_without_relaxing_release_identity() {
+        let bundled = "6.7.1.prod.proton.7058648fc3bb";
+        for (installed, current) in [
+            ("6.7.1.t20261224.224024.dev", true),
+            ("6.7.0.t20261224.224024.dev", false),
+            ("6.7.1.prod.proton.0123456789ab", false),
+            ("6.7.1.prod", false),
+        ] {
+            assert_eq!(
+                installed_version_is_current(installed, bundled),
+                current,
+                "{installed}"
+            );
+        }
     }
 
     #[test]
