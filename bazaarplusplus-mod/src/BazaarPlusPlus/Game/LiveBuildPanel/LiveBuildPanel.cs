@@ -1,5 +1,6 @@
 #nullable enable
 
+using BazaarGameClient.Domain.Models.Cards;
 using BazaarPlusPlus.Core.Cards.ItemBoards;
 using BazaarPlusPlus.Core.Cards.LiveCards;
 using BazaarPlusPlus.Game.Input;
@@ -10,6 +11,7 @@ using BazaarPlusPlus.Game.OverlayPanels;
 using BazaarPlusPlus.Game.Supporters;
 using BazaarPlusPlus.GameInterop.Cards;
 using BazaarPlusPlus.GameInterop.LiveCards;
+using BazaarPlusPlus.GameInterop.MonsterBoardPreview;
 using BazaarPlusPlus.GameInterop.TagTypography;
 using BazaarPlusPlus.Infrastructure.Logging;
 using UnityEngine;
@@ -26,6 +28,7 @@ internal sealed class LiveBuildPanel : MonoBehaviour
     private LiveBuildPreviewRenderer? _previewRenderer;
     private LiveBuildPanelView? _view;
     private IOverlayPanelHandle? _overlayHandle;
+    private LiveCardRead? _openingMonsterItem;
 
     public static bool IsVisible => _instance?._state?.IsVisible == true;
 
@@ -89,7 +92,10 @@ internal sealed class LiveBuildPanel : MonoBehaviour
     private void Tick(float dt, bool isVisible)
     {
         if (!isVisible)
+        {
+            TryOpenFromMonsterItem();
             return;
+        }
 
         _view?.Tick();
         var mouse = Mouse.current;
@@ -97,6 +103,24 @@ internal sealed class LiveBuildPanel : MonoBehaviour
             mouse?.position.ReadValue(),
             mouse?.leftButton.wasPressedThisFrame == true
         );
+    }
+
+    private void TryOpenFromMonsterItem()
+    {
+        if (NativeMonsterItemHover.RightClicked() is not { CurrentCard: ItemCard item } tooltip)
+            return;
+
+        // RequestOpen invokes Open synchronously. Never carry a rejected request forward.
+        _openingMonsterItem = LiveCardSnapshotReader.Card(item, socket: null);
+        try
+        {
+            if (_overlayHandle?.RequestOpen() == OverlayRequestOutcome.Executed)
+                tooltip.PrimaryTooltipController.Unlock();
+        }
+        finally
+        {
+            _openingMonsterItem = null;
+        }
     }
 
     private void Open()
@@ -116,7 +140,8 @@ internal sealed class LiveBuildPanel : MonoBehaviour
         );
         _state.Open(
             outcome.Snapshot,
-            BPPSupporters.SampleMany(LiveBuildPanelState.SupporterAttributionCount)
+            BPPSupporters.SampleMany(LiveBuildPanelState.SupporterAttributionCount),
+            _openingMonsterItem
         );
         RefreshViewAndPreview();
         _view?.SetVisible(true);

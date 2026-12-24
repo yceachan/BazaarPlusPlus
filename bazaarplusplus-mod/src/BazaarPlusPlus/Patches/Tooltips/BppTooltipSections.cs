@@ -326,6 +326,7 @@ internal static class BppTooltipSections
             "encounter" => TooltipSectionId.EncounterPreview,
             "level-rewards" => TooltipSectionId.HeroLevelRewards,
             "run-skill-impact" => TooltipSectionId.RunSkillImpact,
+            MonsterItemLookupPatch.SectionKey => TooltipSectionId.MonsterItemLookup,
             _ => TooltipSectionId.Unknown,
         };
 
