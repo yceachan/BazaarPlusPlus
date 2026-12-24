@@ -62,6 +62,30 @@
       "expiresAt": null
     },
     {
+      "id": "workflow-community-mod-checks",
+      "path": ".github/workflows/community-mod-checks.yml",
+      "tier": "O2",
+      "owner": "platform",
+      "permissions": "explicit",
+      "concurrency": "explicit-or-reusable",
+      "retention": "artifact steps <= 14d",
+      "slo": "tracked",
+      "pairedWith": ["governance::check"],
+      "expiresAt": null
+    },
+    {
+      "id": "workflow-contribution-gate",
+      "path": ".github/workflows/contribution-gate.yml",
+      "tier": "O2",
+      "owner": "platform",
+      "permissions": "explicit",
+      "concurrency": "explicit-or-reusable",
+      "retention": "artifact steps <= 14d",
+      "slo": "tracked",
+      "pairedWith": ["governance::check"],
+      "expiresAt": null
+    },
+    {
       "id": "workflow-daily-report",
       "path": ".github/workflows/daily-report.yml",
       "tier": "O1",

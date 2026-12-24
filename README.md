@@ -2,7 +2,7 @@
 
 [English](README_en.md) · [上游 BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [社区 Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-![版本](https://img.shields.io/badge/version-6.6.0-6dd9a0?style=flat-square)
+![版本](https://img.shields.io/badge/version-6.7.1-6dd9a0?style=flat-square)
 
 BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Bazaar》的 x86-64 Linux 用户。在线服务和[数据上传规则](https://github.com/BazaarPlusPlus/BazaarPlusPlus#功能)沿用上游。
 
@@ -47,9 +47,9 @@ bppinstaller --proton-replay-host "/absolute/path/to/The Bazaar"
 
 ## 维护
 
-社区版以[上游正式发布](https://github.com/BazaarPlusPlus/BazaarPlusPlus/releases)为基线。[社区 CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) 验证 Linux 安装器和 Windows、macOS 正式服模组。各渠道的快照状态见运行摘要。
+社区版以[上游 Windows 正式版](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json)为基线。[社区 CI](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml) 验证 Linux 安装器和 Windows、macOS 正式服模组。各渠道的检查范围见运行摘要。
 
-[开发与验收](docs/development.md#fedora--steam-proton) · [Linux 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [自建 Cloudflare R2 CI（含扫码登录分支）](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
+[开发与验收](docs/development.md#linux-steam-proton) · [Linux 打包](bazaarplusplus-installer/docs/release.md#proton-community-packages) · [自建 Cloudflare R2 CI（含扫码登录分支）](https://github.com/yceachan/BazaarPlusPlus/blob/ededc6db46c22fdc13634902b04661a028b5a9e2/docs/fork-r2-ci.md)
 
 ## 社区贡献
 
