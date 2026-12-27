@@ -90,39 +90,6 @@ zh-names out *args:
 verify +recipes:
     bun scripts/verify.ts "$@"
 
-# Open the Linux installer with a temporary profile and a separate session bus.
-[group('workspace')]
-[linux]
-verify-gui binary='/usr/bin/bppinstaller':
-    #!/usr/bin/env bash
-    set -euo pipefail
-    profile=$(mktemp -d -t bpp-gui.XXXXXXXX)
-    trap 'rm -rf -- "$profile"' EXIT
-    # Keep the desktop display reachable after moving HOME and XDG_RUNTIME_DIR.
-    export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
-    if [[ -n ${WAYLAND_DISPLAY:-} && $WAYLAND_DISPLAY != /* ]]; then
-        export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
-    fi
-    mkdir -m 700 "$profile/run"
-    export XDG_RUNTIME_DIR="$profile/run"
-    export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
-    export XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state"
-    # Tauri needs a private bus for its instance lock. Do not auto-start desktop
-    # services such as the document portal, which mounts a filesystem under run/.
-    cat > "$profile/session.conf" <<'EOF'
-    <busconfig>
-      <type>session</type>
-      <listen>unix:tmpdir=/tmp</listen>
-      <auth>EXTERNAL</auth>
-      <policy context="default">
-        <allow own="*"/>
-        <allow send_destination="*"/>
-        <allow receive_sender="*"/>
-      </policy>
-    </busconfig>
-    EOF
-    dbus-run-session --config-file="$profile/session.conf" -- "$1"
-
 # Run an explicit command with one configuration profile, from the repo root.
 [group('workspace')]
 with-config profile +args:

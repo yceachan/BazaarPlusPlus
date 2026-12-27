@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import {
@@ -70,7 +71,13 @@ export function snapshotPlatform(
       `Invalid BPP_CI_PLATFORM '${target}': expected macos or windows`
     );
   }
-  return platform === 'linux' ? 'macos' : hostPlatform(platform);
+  if (platform !== 'linux') return hostPlatform(platform);
+  return gameRoot(env) ? 'windows' : 'macos';
+}
+
+// Proton runs the Windows game. Native tooling and product releases still use the host OS.
+export function gamePlatform(): ManagedPlatform {
+  return process.platform === 'linux' ? 'windows' : hostPlatform();
 }
 
 export function collectProps(args: readonly string[]): string[] {
@@ -148,7 +155,27 @@ export function steamManagedPath(
   modRoot = MOD_ROOT,
   env: NodeJS.ProcessEnv = process.env
 ): string {
+  if (process.platform === 'linux') {
+    const root = gameRoot(env, modRoot);
+    return root ? path.join(root, 'TheBazaar_Data', 'Managed') : '';
+  }
   return discoveredProp('BppSteamManagedPath', modRoot, env);
+}
+
+function localManagedPath(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv
+): string {
+  if (env.BPP_MANAGED_PATH) return env.BPP_MANAGED_PATH;
+  // Leave explicitly selected snapshots and headless Linux checks to ManagedPath.props.
+  if (
+    process.platform !== 'linux' ||
+    env.BPP_CI_PLATFORM ||
+    propValue('BppSnapshotPlatform', args) ||
+    propValue('BppSnapshotChannel', args)
+  )
+    return '';
+  return steamManagedPath(MOD_ROOT, env);
 }
 
 export function managedPath(
@@ -158,18 +185,18 @@ export function managedPath(
 ): string {
   const explicit = propValue('ManagedPath', args);
   if (explicit) return explicit;
-  if (env.BPP_MANAGED_PATH) return env.BPP_MANAGED_PATH;
-  return discoveredProp('ManagedPath', modRoot, env);
+  return (
+    localManagedPath(args, env) || discoveredProp('ManagedPath', modRoot, env)
+  );
 }
 
 export function managedProps(
   args: readonly string[] = [],
   env: NodeJS.ProcessEnv = process.env
 ): string[] {
-  if (env.BPP_MANAGED_PATH && !propValue('ManagedPath', args)) {
-    return [`-p:ManagedPath=${env.BPP_MANAGED_PATH}`];
-  }
-  return [];
+  if (propValue('ManagedPath', args)) return [];
+  const managed = localManagedPath(args, env);
+  return managed ? [`-p:ManagedPath=${managed}`] : [];
 }
 
 export function gameRoot(
@@ -177,6 +204,21 @@ export function gameRoot(
   modRoot = MOD_ROOT
 ): string {
   if (env.BPP_GAME_ROOT) return env.BPP_GAME_ROOT;
+  if (process.platform === 'linux') {
+    const home = env.HOME || os.homedir();
+    const roots = [
+      path.join(home, '.steam/steam'),
+      path.join(env.XDG_DATA_HOME || path.join(home, '.local/share'), 'Steam'),
+      path.join(home, '.var/app/com.valvesoftware.Steam/.local/share/Steam'),
+      path.join(home, 'snap/steam/common/.local/share/Steam')
+    ];
+    for (const steam of roots) {
+      const game = path.join(steam, 'steamapps/common/The Bazaar');
+      if (fs.existsSync(path.join(game, 'TheBazaar.exe')))
+        return fs.realpathSync(game);
+    }
+    return '';
+  }
   return discoveredProp('GamePath', modRoot, env);
 }
 
@@ -249,12 +291,8 @@ export async function resolveLockManagedPath(
     return result.interopPath;
   }
 
-  let steamManaged = '';
-  if (process.platform === 'darwin' || process.platform === 'win32') {
-    if (platform === hostPlatform()) {
-      steamManaged = steamManagedPath(modRoot, env);
-    }
-  }
+  const steamManaged =
+    platform === gamePlatform() ? steamManagedPath(modRoot, env) : '';
   const result = await fetchSnapshot({
     workspaceRoot,
     modRoot,

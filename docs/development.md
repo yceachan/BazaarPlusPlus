@@ -93,42 +93,22 @@ just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 > 社区版本以官方 Windows 正式版的构建提交为基线。Linux 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。社区 CI 的正式服快照由维护者上传，GitHub Actions 只读访问私有桶 `bazaarplusplus-game-libs`。外部 PR 经审阅后，在社区仓库的候选分支手动运行 [Community / Proton and online Mod](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml)。
 
 1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。从 [Windows 发布清单](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json) 读取 `version` 和 `gitCommit`，用 `git ls-remote --tags upstream` 确认对应标签的完整名称（如 `v6.7.1`）。在干净的候选分支上执行 `git fetch upstream tag <标签>`，对照 `git rev-parse <标签>^{commit}` 与 `gitCommit`。若同版本标签包含后续平台改动，先用 `git log --oneline <gitCommit>..<标签>` 核实差异。以清单中的提交执行 `git rebase --rebase-merges <gitCommit>`。继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游发布流程见[产品发布](release.md)。
-2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，按第 3 步准备 `Managed/` 后，以 `BPP_MANAGED_PATH="$managed" just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，Linux 打包和社区发布见 [Proton 社区打包](../bazaarplusplus-installer/docs/release.md#proton-community-packages)。
+2. 用[社区安装包](../README.md#安装)装好 BepInEx 和原生录屏插件，配置 Steam 启动选项。开发机需要 `pgrep` 和能处理 `steam://` 的 `xdg-open`。命令会查找原生、Flatpak 和 Snap Steam 的默认库。游戏装在其他库时，先执行 `export BPP_GAME_ROOT='/absolute/path/to/The Bazaar'`。
+3. 退出游戏，在仓库根目录执行以下命令。只编译用 `just mod::build`，运行桌面测试用 `just mod::test`。部署前会检查游戏进程和 `windows-online` 程序集摘要。
 
-   验收已打包的安装器时，在仓库根目录执行 `just verify-gui` 启动 `/usr/bin/bppinstaller`，或用 `just verify-gui ./候选包.AppImage` 指定可执行文件。命令通过 `dbus-run-session` 启动独立实例，临时 HOME 和 XDG 目录随进程退出清理。可在命令前加 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 等环境变量。测试实例默认看不到日常 Steam 库，手动选中的游戏目录会接收实际安装操作。
+   ```bash
+   just mod::build --deploy
+   just mod::launch
+   # 等游戏进入主菜单后再执行
+   just mod::ui-shots HistoryPanel
+   ```
 
-3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Linux 主机可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的社区安装包。修改 Proton 录屏原生插件后，重新执行第 2 步构建社区 Payload。
-
-```bash
-game='/absolute/path/to/The Bazaar'
-managed="$game/TheBazaar_Data/Managed"
-
-bun -e '
-  import { managedDirectoryDigest } from "./release/game-assembly-snapshot.ts";
-  import { readGameLibsLock } from "./release/snapshot-lock.ts";
-  const entry = readGameLibsLock(process.cwd()).entries["windows-online"];
-  if (managedDirectoryDigest(process.argv[1]) !== entry?.sha256) {
-    throw new Error("本机游戏程序集与 windows-online 不一致");
-  }
-' "$managed"
-
-just mod::build -p:BppSnapshotPlatform=windows -p:BppPayloadPlatform=windows "-p:ManagedPath=$managed"
-```
-
-游戏退出后，在已用社区安装包装好 BPP 的测试目录部署。下面的命令从仓库根目录执行，`game` 和 `managed` 沿用上一步的值。
-
-```bash
-(
-  cd bazaarplusplus-mod
-  dotnet build src/BazaarPlusPlus/BazaarPlusPlus.csproj \
-    -p:BppSnapshotPlatform=windows -p:BppPayloadPlatform=windows \
-    "-p:ManagedPath=$managed" -p:BppDeployToGame=true "-p:GamePath=$game"
-)
-```
+   `--deploy` 将 Debug 模组、Windows SQLite 和 `.dev` 版本标记写入所选游戏目录。退出游戏后这些文件仍然保留，可用社区安装器的「重新安装」恢复正式版。启动命令通过 Steam 打开 AppID 1617400，使用 Steam 当前登记的安装目录。截图写入 `BazaarPlusPlusV6/ui-shots/`。需要录屏时按[回放录屏](../README.md#回放录屏)启动录制进程。
+4. 调试安装器时，先退出正在运行的安装器，执行 `bun install --frozen-lockfile`。将 `BPP_GAME_ROOT` 设为上面的游戏目录，运行 `BPP_MANAGED_PATH="$BPP_GAME_ROOT/TheBazaar_Data/Managed" just installer::proton-prepare` 准备 Payload，再用 `just installer::app` 启动 Tauri。修改原生录屏插件后也要重新准备 Payload 并安装。源码检查用 `just installer::check`，Linux 打包和社区发布见 [Proton 社区打包](../bazaarplusplus-installer/docs/release.md#proton-community-packages)。
 
 新 RPM 的 Fedora 真机验收覆盖 Steam 库识别、BepInEx 加载、SQLite 读写、运行中拒绝改写、退出后修复，以及卸载后原版启动和 Data Root 保留。Steam 更新后按[游戏代码身份规则](adr/0016-one-game-compatibility-rule.md)判断是否需要适配。
 
-社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。社区仓库日常在 Windows 执行桌面原生检查。推送 `proton-v*` 发布标签时，社区工作流加测 macOS 正式服 Mod，`CI / Checks` 验证 macOS 安装器和图标。手动验证 macOS 时也要选择发布标签。下文的双平台规则适用于上游。依赖 Windows 游戏程序集的检查在 Fedora 上按上面的 `windows-online` 校验准备 `Managed/`，再把构建命令的相同属性传给 `just mod::test`。
+社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。社区仓库日常在 Windows 执行桌面原生检查。推送 `proton-v*` 发布标签时，社区工作流加测 macOS 正式服 Mod，`CI / Checks` 验证 macOS 安装器和图标。手动验证 macOS 时也要选择发布标签。下文的双平台规则适用于上游。
 
 ## 依赖更新与云端检查
 
