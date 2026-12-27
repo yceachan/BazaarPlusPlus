@@ -14,8 +14,9 @@ const USAGE = `Usage: just mod::ui-shots [panel id ...] [--out DIR] [--prefix NA
   --out      also copy the captures here
   --prefix   name the captures <prefix>-<panel id>.png (default: the panel id alone)
 
-The game must be running with the mod (open "steam://run/1617400"), outside combat. Captures land
-in <Data Root>/ui-shots/. BPP_GAME_ROOT overrides the discovered game.`;
+Start the modded game (Linux: just mod::launch, macOS: open "steam://run/1617400").
+Capture outside combat. Files land in <Data Root>/ui-shots/.
+BPP_GAME_ROOT overrides the discovered game.`;
 
 export interface DesktopShotsArgs {
   help: boolean;

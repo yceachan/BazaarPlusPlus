@@ -7,7 +7,9 @@ import type { TestContext } from 'vite-plus/test';
 import {
   collectProps,
   desktopDataRoot,
+  gameRoot,
   locateAppmanifest,
+  managedProps,
   parseAcfBuildId,
   parseAcfSteamBranch,
   propValue
@@ -86,3 +88,28 @@ test('locateAppmanifest and ACF parsers read buildid and BetaKey', (t) => {
     'public'
   );
 });
+
+test.runIf(process.platform === 'linux')(
+  'Proton uses the selected Steam game for builds and UI shots',
+  (t) => {
+    const home = tempDir(t);
+    const env = { HOME: home };
+    assert.deepEqual(managedProps([], env), []);
+    const game = path.join(
+      home,
+      '.local/share/Steam/steamapps/common/The Bazaar'
+    );
+    fs.mkdirSync(game, { recursive: true });
+    fs.writeFileSync(path.join(game, 'TheBazaar.exe'), '');
+    assert.equal(gameRoot(env), game);
+    assert.deepEqual(managedProps([], env), [
+      `-p:ManagedPath=${game}/TheBazaar_Data/Managed`
+    ]);
+    assert.deepEqual(managedProps(['-p:BppSnapshotPlatform=macos'], env), []);
+    const other = { ...env, BPP_GAME_ROOT: '/extra library/The Bazaar' };
+    assert.equal(gameRoot(other), other.BPP_GAME_ROOT);
+    assert.deepEqual(managedProps([], other), [
+      `-p:ManagedPath=${other.BPP_GAME_ROOT}/TheBazaar_Data/Managed`
+    ]);
+  }
+);

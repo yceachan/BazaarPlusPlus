@@ -9,7 +9,7 @@ import {
   collectProps,
   dotnetEnv,
   err,
-  hostPlatform,
+  gamePlatform,
   locateAppmanifest,
   managedPath,
   parseAcfBuildId,
@@ -83,7 +83,7 @@ async function cmdDecompile(
     );
   }
 
-  const managed = await resolveLockManagedPath(hostPlatform(), channel, {
+  const managed = await resolveLockManagedPath(gamePlatform(), channel, {
     allowUnlocked: true,
     env
   });
@@ -270,7 +270,7 @@ async function cmdManagedPath(
   const props = collectProps(args);
   const pinned =
     propValue('ManagedPath', props) ||
-    (await resolveLockManagedPath(hostPlatform(), 'online', { env }));
+    (await resolveLockManagedPath(gamePlatform(), 'online', { env }));
   const real = fs.realpathSync(pinned).split(path.sep).join('/');
   process.stdout.write(`${real}\n`);
   return 0;

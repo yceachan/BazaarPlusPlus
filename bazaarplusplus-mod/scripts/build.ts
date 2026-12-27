@@ -2,7 +2,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { previewBehindOnline } from '../../release/game-assembly-snapshot.ts';
+import {
+  managedDirectoryDigest,
+  previewBehindOnline
+} from '../../release/game-assembly-snapshot.ts';
 import {
   managedEntries,
   readGameLibsLock
@@ -18,6 +21,7 @@ import {
   collectProps,
   dotnetEnv,
   err,
+  gamePlatform,
   gameRoot,
   hostPlatform,
   managedProps,
@@ -29,6 +33,29 @@ import {
 } from './mod-env.ts';
 
 const MAIN_PROJECT = 'src/BazaarPlusPlus/BazaarPlusPlus.csproj';
+
+function protonDeployProps(root: string, props: readonly string[]): string[] {
+  const mounted = path.join(root, 'TheBazaar_Data', 'Managed');
+  const managed = propValue('ManagedPath', props);
+  const locked = readGameLibsLock(WORKSPACE_ROOT).entries['windows-online'];
+  for (const dir of new Set([mounted, managed || mounted])) {
+    if (managedDirectoryDigest(dir) !== locked?.sha256)
+      throw new Error(
+        `Proton deployment requires windows-online game assemblies: ${dir}`
+      );
+  }
+  const running = spawnSync('pgrep', ['-x', 'TheBazaar.exe']);
+  if (running.error) throw running.error;
+  if (running.status !== 1)
+    throw new Error(
+      'Cannot confirm The Bazaar is closed. Quit the game before deploying.'
+    );
+  return [
+    '-p:BppSnapshotPlatform=windows',
+    '-p:BppPayloadPlatform=windows',
+    ...(managed ? [] : [`-p:ManagedPath=${mounted}`])
+  ];
+}
 
 function repairMacosTrampoline(
   root: string,
@@ -100,7 +127,9 @@ function cmdBuild(args: readonly string[], env: NodeJS.ProcessEnv): number {
       );
     }
     deployProps = ['-p:BppDeployToGame=true', `-p:GamePath=${root}`];
-    if (hostPlatform() === 'macos') {
+    if (process.platform === 'linux') {
+      deployProps.push(...protonDeployProps(root, props));
+    } else if (hostPlatform() === 'macos') {
       const repairCode = repairMacosTrampoline(root, props, env);
       if (repairCode !== 0) return repairCode;
     }
@@ -121,7 +150,7 @@ async function cmdMatrix(
     channel: SnapshotChannel;
   }> = [];
   if (args.length > 0) {
-    const platform = hostPlatform();
+    const platform = gamePlatform();
     for (const channel of args) {
       if (channel !== 'online' && channel !== 'staging' && channel !== 'ptr') {
         throw new Error(

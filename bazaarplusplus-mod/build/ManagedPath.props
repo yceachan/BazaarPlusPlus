@@ -11,8 +11,8 @@
     Steam path probing otherwise feeds only GamePath (deploy) and BppSteamManagedPath (snapshot).
     -p:BppSnapshotPlatform=none names no lock entry on purpose: scripts/test.ts test-core passes
     it so the Managed-free suites build the same on every host as on the Linux lane.
-    Linux has no Steam install of its own and defaults to the macos entry, the snapshot the cloud
-    session hook (.claude/hooks/session-start.sh) fetches.
+    On Linux, mod-env.ts passes the local Proton game's Windows assemblies via -p:ManagedPath.
+    Without a local game, MSBuild defaults to the macos snapshot fetched by the cloud session hook.
   -->
   <PropertyGroup>
     <BppGameLibsLock>$(MSBuildThisFileDirectory)game-libs.lock.json</BppGameLibsLock>

@@ -20,6 +20,11 @@ check: fmt-check build locks-check lock-check
 build *args:
     bun scripts/build.ts build "$@"
 
+# Ask Steam to start The Bazaar through Proton using the game's launch options.
+[linux]
+launch:
+    xdg-open steam://rungameid/1617400
+
 # Run the offline default xUnit suite; [-p:Name=Value ...].
 test *args:
     bun scripts/test.ts test "$@"
