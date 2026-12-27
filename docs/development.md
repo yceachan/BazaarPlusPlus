@@ -80,10 +80,13 @@ just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 
 ### Linux Steam Proton
 
-> 社区版本以官方发布标签为基线。Linux 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。社区 CI 的正式服快照由维护者上传，GitHub Actions 只读访问私有桶 `bazaarplusplus-game-libs`。外部 PR 经审阅后，在社区仓库的候选分支手动运行 [Community / Proton and online Mod](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml)。
+> 社区版本以官方 Windows 正式版的构建提交为基线。Linux 是安装器的构建与运行主机，Steam Proton 运行 Windows 游戏和 Windows Desktop Host。因此沿用 `windows-online`、Windows Payload Inventory 和 Data Root 合约。社区 CI 的正式服快照由维护者上传，GitHub Actions 只读访问私有桶 `bazaarplusplus-game-libs`。外部 PR 经审阅后，在社区仓库的候选分支手动运行 [Community / Proton and online Mod](https://github.com/yceachan/BazaarPlusPlus/actions/workflows/community-mod-checks.yml)。
 
-1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。从 [Windows 发布清单](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json) 读取 `version` 和 `gitCommit`，用 `git ls-remote --tags upstream` 确认对应标签的完整名称（如 `v6.7.1`）。在干净的候选分支上执行 `git fetch upstream tag <标签>`，核对 `git rev-parse <标签>^{commit}` 与 `gitCommit` 一致后执行 `git rebase --rebase-merges <标签>`。继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游发布流程见[产品发布](release.md)。
+1. 首次执行 `git remote add upstream https://github.com/BazaarPlusPlus/BazaarPlusPlus.git`。从 [Windows 发布清单](https://cdn.bazaarplusplus.com/installer/latest/windows-x86_64.json) 读取 `version` 和 `gitCommit`，用 `git ls-remote --tags upstream` 确认对应标签的完整名称（如 `v6.7.1`）。在干净的候选分支上执行 `git fetch upstream tag <标签>`，对照 `git rev-parse <标签>^{commit}` 与 `gitCommit`。若同版本标签包含后续平台改动，先用 `git log --oneline <gitCommit>..<标签>` 核实差异。以清单中的提交执行 `git rebase --rebase-merges <gitCommit>`。继续使用仓库锁定的 Bun、Rust 和 .NET 工具链。上游发布流程见[产品发布](release.md)。
 2. 调试安装器时，在工作区根目录用 `bun install --frozen-lockfile` 安装依赖，按第 3 步准备 `Managed/` 后，以 `BPP_MANAGED_PATH="$managed" just installer::proton-prepare` 准备 Payload，再以 `just installer::app` 启动 Tauri。源码检查沿用 `just installer::check`，Linux 打包和社区发布见 [Proton 社区打包](../bazaarplusplus-installer/docs/release.md#proton-community-packages)。
+
+   验收已打包的安装器时，在仓库根目录执行 `just verify-gui` 启动 `/usr/bin/bppinstaller`，或用 `just verify-gui ./候选包.AppImage` 指定可执行文件。命令通过 `dbus-run-session` 启动独立实例，临时 HOME 和 XDG 目录随进程退出清理。可在命令前加 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 等环境变量。测试实例默认看不到日常 Steam 库，手动选中的游戏目录会接收实际安装操作。
+
 3. 调试 C# 时，从 Steam 的「浏览本地文件」取得 Windows 游戏目录。先用现有摘要算法校验该目录的 `Managed/` 与 `windows-online` 一致，再显式选 Windows 快照和 Payload。Linux 主机可以部署本次编译的 C# 与 Windows SQLite，Windows 的加载器和原生录像插件来自先装好的社区安装包。修改 Proton 录屏原生插件后，重新执行第 2 步构建社区 Payload。
 
 ```bash

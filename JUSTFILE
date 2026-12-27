@@ -90,6 +90,27 @@ zh-names out *args:
 verify +recipes:
     bun scripts/verify.ts "$@"
 
+# Open the Linux installer with a temporary profile and a separate session bus.
+[group('workspace')]
+[linux]
+verify-gui binary='/usr/bin/bppinstaller':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    profile=$(mktemp -d -t bpp-gui.XXXXXXXX)
+    trap 'rm -rf -- "$profile"' EXIT
+    # Keep the desktop display reachable after moving HOME and XDG_RUNTIME_DIR.
+    export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+    if [[ -n ${WAYLAND_DISPLAY:-} && $WAYLAND_DISPLAY != /* ]]; then
+        export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+    fi
+    mkdir -m 700 "$profile/run"
+    export XDG_RUNTIME_DIR="$profile/run"
+    export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
+    export XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state"
+    # Keep desktop-specific portal services (e.g. KWallet) on the real session bus.
+    unset XDG_CURRENT_DESKTOP
+    dbus-run-session -- "$1"
+
 # Run an explicit command with one configuration profile, from the repo root.
 [group('workspace')]
 with-config profile +args:
