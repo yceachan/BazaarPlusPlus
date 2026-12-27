@@ -2,7 +2,7 @@
 
 [English](README_en.md) · [上游 BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [社区 Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-![版本](https://img.shields.io/badge/version-6.7.1-6dd9a0?style=flat-square)
+![版本](https://img.shields.io/badge/version-6.8.2-6dd9a0?style=flat-square)
 
 BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Bazaar》的 x86-64 Linux 用户。在线服务和[数据上传规则](https://github.com/BazaarPlusPlus/BazaarPlusPlus#功能)沿用上游。
 
