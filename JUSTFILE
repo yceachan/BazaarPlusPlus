@@ -107,9 +107,21 @@ verify-gui binary='/usr/bin/bppinstaller':
     export XDG_RUNTIME_DIR="$profile/run"
     export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
     export XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state"
-    # Keep desktop-specific portal services (e.g. KWallet) on the real session bus.
-    unset XDG_CURRENT_DESKTOP
-    dbus-run-session -- "$1"
+    # Tauri needs a private bus for its instance lock. Do not auto-start desktop
+    # services such as the document portal, which mounts a filesystem under run/.
+    cat > "$profile/session.conf" <<'EOF'
+    <busconfig>
+      <type>session</type>
+      <listen>unix:tmpdir=/tmp</listen>
+      <auth>EXTERNAL</auth>
+      <policy context="default">
+        <allow own="*"/>
+        <allow send_destination="*"/>
+        <allow receive_sender="*"/>
+      </policy>
+    </busconfig>
+    EOF
+    dbus-run-session --config-file="$profile/session.conf" -- "$1"
 
 # Run an explicit command with one configuration profile, from the repo root.
 [group('workspace')]
