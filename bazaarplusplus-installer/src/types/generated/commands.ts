@@ -522,6 +522,7 @@ export type MainWindowBootState = {
 	streamReadOnlyOnMount: boolean,
 	updaterInstall: UpdaterInstallSnapshot,
 };
+
 export type ProtonLaunchStatus = "ready" | "needs_options" | "running";
 
 export type ResetBepinexResult = {
