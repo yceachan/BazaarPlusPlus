@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Upstream BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-![Version](https://img.shields.io/badge/version-6.9.0-6dd9a0?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.9.6-6dd9a0?style=flat-square)
 
 This unofficial community fork packages BazaarPlusPlus for x86-64 Linux systems running *The Bazaar* through Steam Proton. It uses the upstream online services and [data upload policy](https://github.com/BazaarPlusPlus/BazaarPlusPlus/blob/master/README_en.md#features).
 

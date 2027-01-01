@@ -106,3 +106,41 @@ jobs:
           TAURI_CONFIG: '{"bundle":{"resources":[]}}'
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: cargo test --locked
+
+  installer-macos:
+    name: Installer (macos-26)
+    if: github.repository == 'yceachan/BazaarPlusPlus' && startsWith(github.ref, 'refs/tags/proton-v')
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: just@1.58.0
+      - name: Install the repository Rust toolchain and components
+        working-directory: bazaarplusplus-installer
+        run: |
+          rustc --version
+          rustup show active-toolchain
+      - name: Restore Installer Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: bazaarplusplus-installer/src-tauri
+          cache-bin: false
+      - name: Install Installer Bun dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify Installer
+        run: just installer::check-subset native
+      - run: just installer::compile-macos-icon

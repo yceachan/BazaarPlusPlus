@@ -1015,7 +1015,9 @@ pub(crate) fn configure_main_window(window: &tauri::WebviewWindow) -> tauri::Res
             }
         });
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    window.set_title(&window.app_handle().package_info().name)?;
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     let _ = window;
 
     Ok(())

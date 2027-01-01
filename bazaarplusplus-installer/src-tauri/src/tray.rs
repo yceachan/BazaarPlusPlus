@@ -34,9 +34,11 @@ pub fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
             "show_window" => show_main_window(app),
             "copy_obs_url" => {
                 let runtime = app.state::<crate::stream::runtime::StreamRuntime>();
-                // Menu events run on the event loop thread; the clipboard copy
-                // starts a process and waits for it, so it runs elsewhere.
                 if let Some(url) = runtime.snapshot().overlay_url {
+                    // GTK clipboard access must stay on the event loop thread.
+                    #[cfg(target_os = "linux")]
+                    gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).set_text(&url);
+                    #[cfg(not(target_os = "linux"))]
                     tauri::async_runtime::spawn_blocking(move || {
                         if let Err(_error) = copy_text_to_clipboard(&url) {
                             crate::services::debug_log!("Cannot copy the OBS URL: {_error:#}");
@@ -200,6 +202,7 @@ fn show_main_window(app: &tauri::AppHandle) {
     crate::main_window::restore(app);
 }
 
+#[cfg(not(target_os = "linux"))]
 fn copy_text_to_clipboard(text: &str) -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     {

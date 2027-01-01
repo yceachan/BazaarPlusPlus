@@ -34,6 +34,7 @@ pub trait GhostNotifier: Send + Sync {
     ) -> anyhow::Result<()>;
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub fn localized_notification_copy(locale: &str) -> (&'static str, &'static str) {
     let normalized = locale.trim().to_ascii_lowercase();
     if normalized.starts_with("zh-hant")

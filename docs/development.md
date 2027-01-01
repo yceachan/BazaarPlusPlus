@@ -108,7 +108,7 @@ just mod::build "-p:ManagedPath=/absolute/path/The Bazaar/Managed"
 
 新 RPM 的 Fedora 真机验收覆盖 Steam 库识别、BepInEx 加载、SQLite 读写、运行中拒绝改写、退出后修复，以及卸载后原版启动和 Data Root 保留。Steam 更新后按[游戏代码身份规则](adr/0016-one-game-compatibility-rule.md)判断是否需要适配。
 
-社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。社区仓库日常在 Windows 执行桌面原生检查。推送 `proton-v*` 发布标签时，社区工作流加测 macOS 正式服 Mod，`CI / Checks` 验证 macOS 安装器和图标。手动验证 macOS 时也要选择发布标签。下文的双平台规则适用于上游。
+社区 Actions 通过 `just mod::test-core --without-android-host` 检查共享 Mod 功能、Bundle 和 SQLite 合约，以及 Combat Impact 语料。社区仓库日常在 Windows 执行桌面原生检查。推送 `proton-v*` 发布标签时，社区工作流加测 macOS 正式服 Mod、安装器和图标。手动验证 macOS 时也要选择发布标签。下文的双平台规则适用于上游。
 
 ## 依赖更新与云端检查
 

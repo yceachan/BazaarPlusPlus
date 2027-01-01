@@ -678,14 +678,10 @@ export function planRun({
     // Apply the same policy to classified, manual and conservative full runs.
     // Keep the summary and job conditions on one effective plan.
     if (community && !releaseTag) {
-      for (const project of ['installer', 'mod']) {
-        const windows = plan[`${project}-windows`];
-        const macos = plan[`${project}-macos`];
-        for (const reason of macos)
-          if (!windows.includes(reason)) windows.push(reason);
-        macos.length = 0;
-      }
-      plan['macos-icon'] = [];
+      const windows = plan['mod-windows'];
+      for (const reason of plan['mod-macos'])
+        if (!windows.includes(reason)) windows.push(reason);
+      plan['mod-macos'] = [];
     }
     const desktop = ['mod-macos', 'mod-windows'].some(
       (scope) => plan[scope].length > 0
@@ -710,15 +706,6 @@ export function planRun({
     // boundary could not be verified. Automatic runs conservatively expand.
     if (eventName === 'workflow_dispatch') throw new Error(reason);
     return result(fullScope(reason), true);
-  }
-  if (community && releaseTag && eventName === 'push') {
-    // community-mod-checks.yml runs the online Mod matrix on this same tag.
-    const plan = Object.fromEntries(
-      SCOPES.map((scope) => [scope, []])
-    ) as ChecksPlan;
-    plan['installer-macos'] = ['Proton release tag'];
-    plan['macos-icon'] = ['Proton release tag'];
-    return result(plan);
   }
   if (eventName === 'workflow_dispatch')
     return result(manualScope(event.inputs), true);

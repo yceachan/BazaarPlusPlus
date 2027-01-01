@@ -8,11 +8,22 @@ using TheBazaar.Game.Cards.Animation;
 using TheBazaar.SequenceFramework.VisualSequences;
 using TheBazaar.UI.EncounterPicker;
 using UnityEngine;
+using UnityEngine.Playables;
 using Controllers = System.Collections.Generic.List<CardController>;
 using ERunState = BazaarGameShared.Domain.Runs.ERunState;
 using NativeTask = System.Threading.Tasks.Task;
 
 namespace BazaarPlusPlus.Patches.Combat;
+
+// On direct exit from a replay, Unity can release the timeline asset before
+// OnDisable enumerates its output tracks. There are no bindings left to clear.
+[HarmonyPatch(typeof(EncounterCardClickPresentation), "ClearTimeline")]
+internal static class FullRunEncounterTimelinePatch
+{
+    [HarmonyPrefix]
+    internal static bool Prefix(PlayableDirector __0) =>
+        !BppPatchHost.FullRunReplayActive || (__0 != null && __0.playableAsset != null);
+}
 
 // Between replay steps the recorded state can still be PVPCombat. The live
 // transition awaits matchmaking and can resume after the board is unloaded.

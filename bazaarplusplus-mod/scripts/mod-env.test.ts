@@ -22,7 +22,10 @@ test('snapshot defaults follow ManagedPath.props without treating Linux as a Mac
   assert.equal(snapshotPlatform({}, 'win32'), 'windows');
   if (process.platform === 'linux') {
     assert.equal(snapshotPlatform({ HOME: '/nonexistent' }, 'linux'), 'macos');
-    assert.equal(snapshotPlatform({ BPP_GAME_ROOT: '/steam' }, 'linux'), 'windows');
+    assert.equal(
+      snapshotPlatform({ BPP_GAME_ROOT: '/steam' }, 'linux'),
+      'windows'
+    );
   }
   assert.equal(snapshotPlatform({ BPP_CI_PLATFORM: '' }, 'win32'), 'windows');
   assert.throws(() => hostPlatform('linux'), /Unsupported platform: linux/);

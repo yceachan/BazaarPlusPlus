@@ -10,18 +10,21 @@ import {
   platformManifestPath,
   RELEASE_BASE_URL
 } from '../../release/downloads.ts';
-import { readHistoryDatabaseCompatibility } from '../../release/history-database.ts';
+import { readHistoryDatabaseCompatibility } from '../../release/desktop/history-database.ts';
 import {
   desktopNonManagedPayloadDigest,
   installedManifestPath,
   parseManagedPayloadManifest,
   renderManagedPayloadManifest
-} from '../../release/managed-payload.ts';
-import { managedDirectoryDigest } from '../../release/game-assembly-snapshot.ts';
-import { loadNativeArtifactCatalog } from '../../release/native-recorder-input.ts';
-import { buildZipBuffer, readZipEntries } from '../../release/payload-zip.ts';
+} from '../../release/payload/managed-payload.ts';
+import { managedDirectoryDigest } from '../../release/snapshots/game-assembly-snapshot.ts';
+import { loadNativeArtifactCatalog } from '../../release/desktop/native-recorder-input.ts';
+import {
+  buildZipBuffer,
+  readZipEntries
+} from '../../release/payload/payload-zip.ts';
 import { readProductVersion } from '../../release/product.ts';
-import { readGameLibsLock } from '../../release/snapshot-lock.ts';
+import { readGameLibsLock } from '../../release/snapshots/snapshot-lock.ts';
 
 const windows = DOWNLOAD_PLATFORM_KEYS.windows;
 const workspaceRoot = path.resolve(import.meta.dirname, '../..');
@@ -260,6 +263,9 @@ async function prepare(): Promise<void> {
     );
     if (!versionEntry)
       throw new Error('The Windows Payload lacks its version marker');
+    if (versionEntry.data.toString('utf8').trim() !== version)
+      throw new Error(`Expected plain Windows release version ${version}`);
+    // Distinguish same-version Proton revisions for Repair. The manifest stays semver.
     const communityDigest = createHash('sha256').update(native.data);
     for (const file of payload.files) {
       if (file.path === versionEntry.name) continue;

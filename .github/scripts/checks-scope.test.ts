@@ -1212,10 +1212,6 @@ test('community desktop checks use Windows until a Proton release tag', () => {
   }
 
   const ref = 'refs/tags/proton-v6.7.1-r2';
-  assert.deepEqual(selected(planRun({ ...push, ref, event: {} })), [
-    'installer-macos',
-    'macos-icon'
-  ]);
   const manual = {
     repository,
     eventName: 'workflow_dispatch',
