@@ -140,7 +140,7 @@ pub fn game_data_dir(game: &Path) -> PathBuf {
     return game.join("TheBazaar_Data");
 }
 
-pub fn game_cache_dir() -> Option<PathBuf> {
+pub fn game_cache_dir(catalog_game: Option<&Path>) -> Option<PathBuf> {
     let home = dirs::home_dir()?;
     if cfg!(target_os = "macos") {
         Some(home.join("Library/Application Support/com.TempoStorm.TheBazaar/prod/cache"))
@@ -150,7 +150,7 @@ pub fn game_cache_dir() -> Option<PathBuf> {
     } else if cfg!(target_os = "linux") {
         // The Windows game runs under Steam Proton, so Unity's persistentDataPath
         // lives inside the game's wine prefix in its compatdata directory.
-        linux_game_cache_dir(&home)
+        linux_game_cache_dir(&home, catalog_game)
     } else {
         None
     }
@@ -164,10 +164,21 @@ const PROTON_CACHE_TAIL: &str = concat!(
     "Tempo Storm/The Bazaar/prod/cache"
 );
 
-/// Probes the default Steam roots for a Proton prefix holding the game cache.
-/// The primary AppID prefix wins; other prefixes are only checked by the
-/// presence of `GameData.db`, so a moved or renamed prefix still resolves.
-fn linux_game_cache_dir(home: &Path) -> Option<PathBuf> {
+/// The catalog can extract the archive. History queries need the live SQLite file.
+fn linux_game_cache_dir(home: &Path, catalog_game: Option<&Path>) -> Option<PathBuf> {
+    let usable = |cache: &Path| {
+        if catalog_game.is_some() {
+            cache.join("translations/zh-CN.bytes").is_file()
+                && (cache.join("GameData.db").is_file() || cache.join("GameData.db.zip").is_file())
+        } else {
+            cache.join("GameData.db").is_file()
+        }
+    };
+    let selected = catalog_game
+        .and_then(Path::parent)
+        .filter(|dir| dir.ends_with("steamapps/common"))
+        .and_then(Path::parent)
+        .map(|dir| dir.join("compatdata"));
     let steam_roots = [
         home.join(".local/share/Steam"),
         home.join(".steam/steam"),
@@ -176,12 +187,15 @@ fn linux_game_cache_dir(home: &Path) -> Option<PathBuf> {
         // Snap Steam keeps its data under the snap user directory.
         home.join("snap/steam/common/.local/share/Steam"),
     ];
-    let libraries = steam_roots.map(|root| root.join("steamapps/compatdata"));
+    let libraries = selected
+        .into_iter()
+        .chain(steam_roots.map(|root| root.join("steamapps/compatdata")))
+        .collect::<Vec<_>>();
     for compatdata in &libraries {
         let game_cache = compatdata
             .join(THE_BAZAAR_STEAM_APP_ID)
             .join(PROTON_CACHE_TAIL);
-        if game_cache.join("GameData.db").is_file() {
+        if usable(&game_cache) {
             return Some(game_cache);
         }
     }
@@ -192,7 +206,7 @@ fn linux_game_cache_dir(home: &Path) -> Option<PathBuf> {
             .flatten()
         {
             let cache = entry.path().join(PROTON_CACHE_TAIL);
-            if cache.join("GameData.db").is_file() {
+            if usable(&cache) {
                 return Some(cache);
             }
         }
@@ -239,7 +253,7 @@ mod tests {
             .join(PROTON_CACHE_TAIL);
         std::fs::create_dir_all(&steam).unwrap();
         std::fs::write(steam.join("GameData.db"), "sqlite").unwrap();
-        assert_eq!(linux_game_cache_dir(home.path()), Some(steam));
+        assert_eq!(linux_game_cache_dir(home.path(), None), Some(steam));
     }
 
     #[cfg(target_os = "linux")]
@@ -252,7 +266,31 @@ mod tests {
             .join(PROTON_CACHE_TAIL);
         std::fs::create_dir_all(&steam).unwrap();
         std::fs::write(steam.join("GameData.db"), "sqlite").unwrap();
-        assert_eq!(linux_game_cache_dir(home.path()), Some(steam));
+        assert_eq!(linux_game_cache_dir(home.path(), None), Some(steam));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn catalog_prefers_the_selected_library_even_with_only_an_archive() {
+        let home = tempfile::tempdir().unwrap();
+        let library = home.path().join("Steam Library/steamapps");
+        let game = library.join("common/The Bazaar");
+        let selected = library.join("compatdata/1617400").join(PROTON_CACHE_TAIL);
+        let default = home
+            .path()
+            .join(".local/share/Steam/steamapps/compatdata/1617400")
+            .join(PROTON_CACHE_TAIL);
+        for cache in [&selected, &default] {
+            std::fs::create_dir_all(cache.join("translations")).unwrap();
+            std::fs::write(cache.join("translations/zh-CN.bytes"), "zh").unwrap();
+        }
+        std::fs::write(default.join("GameData.db"), "old").unwrap();
+        std::fs::write(selected.join("GameData.db.zip"), "zip").unwrap();
+        assert_eq!(
+            linux_game_cache_dir(home.path(), Some(&game)),
+            Some(selected)
+        );
+        assert_eq!(linux_game_cache_dir(home.path(), None), Some(default));
     }
 
     #[cfg(target_os = "linux")]
@@ -265,13 +303,13 @@ mod tests {
             .join(THE_BAZAAR_STEAM_APP_ID)
             .join(PROTON_CACHE_TAIL);
         std::fs::create_dir_all(&steam).unwrap();
-        assert_eq!(linux_game_cache_dir(home.path()), None);
+        assert_eq!(linux_game_cache_dir(home.path(), None), None);
     }
 
     #[cfg(not(target_os = "linux"))]
     #[test]
     fn non_linux_platforms_have_no_cache_probe() {
         let home = tempfile::tempdir().unwrap();
-        assert_eq!(linux_game_cache_dir(home.path()), None);
+        assert_eq!(linux_game_cache_dir(home.path(), None), None);
     }
 }

@@ -210,8 +210,9 @@ impl CardCatalogState {
             .state::<SelectedGameInstallationState>()
             .resolve(app, None, GamePathAcceptance::Any)
             .map(|resolution| resolution.game_path);
-        let inputs =
-            game.and_then(|game| game_inputs(&game, &crate::services::paths::game_cache_dir()?));
+        let inputs = game.and_then(|game| {
+            game_inputs(&game, &crate::services::paths::game_cache_dir(Some(&game))?)
+        });
         self.ensure_with(&dir, inputs, &std::env::current_exe().ok(), rebuild)
     }
 

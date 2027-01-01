@@ -195,7 +195,7 @@ impl GameCardNames {
     }
 
     pub(crate) fn installed() -> Self {
-        crate::services::paths::game_cache_dir().map_or_else(Self::none, Self::at)
+        crate::services::paths::game_cache_dir(None).map_or_else(Self::none, Self::at)
     }
 
     pub(crate) fn at(cache: PathBuf) -> Self {

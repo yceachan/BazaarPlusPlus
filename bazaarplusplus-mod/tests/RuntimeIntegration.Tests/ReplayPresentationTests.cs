@@ -17,6 +17,40 @@ namespace RuntimeIntegration.Tests;
 public sealed partial class CombatReplayStagingCompatibilityTests
 {
     [Fact]
+    public void FullRunPvpTransitionUsesTheNativeReplayPathAndLeavesLiveCombatAlone()
+    {
+        var transition = typeof(TheBazaar.SequenceFramework.VisualSequences.TransitionInComponent);
+        var live = AccessTools.DeclaredMethod(transition, "ProcessPVPCombatState");
+        Assert.Equal(typeof(Task), live.ReturnType);
+        Assert.Empty(live.GetParameters());
+        Task pending = new TaskCompletionSource<bool>().Task;
+        Assert.True(FullRunPvpTransitionPatch.Prefix(null!, ref pending));
+        Assert.False(pending.IsCompleted);
+        var prefix = AccessTools.DeclaredMethod(typeof(FullRunPvpTransitionPatch), "Prefix");
+        Assert.Contains(
+            AccessTools.DeclaredMethod(transition, "ProcessReplayStateState"),
+            Members(prefix)
+        );
+    }
+
+    [Fact]
+    public void OnlyFullRunSnapshotSpawnsDeferSkillsToTheFinalRebuild()
+    {
+        var item = new ItemCard();
+        var original = new List<Card> { new SkillCard(), item };
+        var cards = original;
+        FullRunSkillPresentationPatch.Prefix(ref cards, true);
+        Assert.Same(original, cards);
+
+        using var guard = FullRunReplayGuard.Begin("skill-rebuild");
+        FullRunSkillPresentationPatch.Prefix(ref cards, false);
+        Assert.Same(original, cards);
+        FullRunSkillPresentationPatch.Prefix(ref cards, true);
+        Assert.Same(item, Assert.Single(cards));
+        Assert.Equal(2, original.Count);
+    }
+
+    [Fact]
     public void LateBoardLoadsKeepCombatFramesOnlyDuringManagedPvp()
     {
         var state = AccessTools.Property(typeof(AppState), "CurrentState");

@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Upstream BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [Community Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-![Version](https://img.shields.io/badge/version-6.8.2-6dd9a0?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.9.0-6dd9a0?style=flat-square)
 
 This unofficial community fork packages BazaarPlusPlus for x86-64 Linux systems running *The Bazaar* through Steam Proton. It uses the upstream online services and [data upload policy](https://github.com/BazaarPlusPlus/BazaarPlusPlus/blob/master/README_en.md#features).
 
@@ -17,6 +17,8 @@ Close the game and choose one x86-64 package from [Community Releases](https://g
 | Fedora RPM | Run `sudo dnf install ./filename.rpm` or upgrade with `sudo dnf upgrade ./filename.rpm`. |
 | Debian 12 DEB | Run `sudo apt install ./filename.deb` to install or update. |
 | AppImage | Run `chmod +x ./filename.AppImage`, then `./filename.AppImage`. If FUSE mounting fails, try `./filename.AppImage --appimage-extract-and-run`. |
+
+To export replays as videos, [install FFmpeg](#replay-recording) before launching the game. Ordinary replay playback works without FFmpeg.
 
 For RPM and DEB, search for `bpp` in the application menu and open **BazaarPlusPlus Proton**. The AppImage starts the installer directly. Confirm the game directory and follow the prompts to install or update the mod.
 
@@ -33,9 +35,18 @@ The **Card Collection** button on the game's main menu confirms the mod has load
 
 ## Replay recording
 
-Video export requires `ffmpeg` on the Linux host's `PATH` and hardware H.264 encoding. The recorder tries NVIDIA NVENC first, then VA-API on AMD or Intel. Set `BPP_VAAPI_DEVICE` to select a VA-API render device. Ordinary replay playback works without FFmpeg.
+Video export requires FFmpeg on the Linux host and a GPU driver with hardware H.264 encoding support. If the game reports that the video recorder is unavailable, run `ffmpeg -version` in a Linux terminal. If the command is missing, install FFmpeg for your distribution.
 
-**Launch game** starts the recording host automatically. For direct Steam launches, see the [manual command and output directory](README.md#回放录屏).
+| Distribution | Install command |
+| --- | --- |
+| Fedora | `sudo dnf install ffmpeg-free` |
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+
+After installation, restart the game from the BPP installer to start the recording host with FFmpeg.
+
+The recorder tries NVIDIA NVENC first, then VA-API on AMD or Intel. Set `BPP_VAAPI_DEVICE` to select a VA-API render device.
+
+For direct Steam launches, see the [manual command and output directory](README.md#回放录屏).
 
 ## Maintenance
 

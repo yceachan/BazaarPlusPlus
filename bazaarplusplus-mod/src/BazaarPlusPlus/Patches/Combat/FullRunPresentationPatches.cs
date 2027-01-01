@@ -1,9 +1,11 @@
 #nullable enable
+using BazaarGameClient.Domain.Models.Cards;
 using BazaarPlusPlus.Game.FullRunReplay;
 using DG.Tweening;
 using HarmonyLib;
 using TheBazaar;
 using TheBazaar.Game.Cards.Animation;
+using TheBazaar.SequenceFramework.VisualSequences;
 using TheBazaar.UI.EncounterPicker;
 using UnityEngine;
 using Controllers = System.Collections.Generic.List<CardController>;
@@ -11,6 +13,41 @@ using ERunState = BazaarGameShared.Domain.Runs.ERunState;
 using NativeTask = System.Threading.Tasks.Task;
 
 namespace BazaarPlusPlus.Patches.Combat;
+
+// Between replay steps the recorded state can still be PVPCombat. The live
+// transition awaits matchmaking and can resume after the board is unloaded.
+[HarmonyPatch(typeof(TransitionInComponent), "ProcessPVPCombatState")]
+internal static class FullRunPvpTransitionPatch
+{
+    [HarmonyPrefix]
+    internal static bool Prefix(TransitionInComponent __instance, ref NativeTask __result)
+    {
+        if (!BppPatchHost.FullRunReplayActive)
+            return true;
+        __result = __instance.ProcessReplayStateState();
+        return false;
+    }
+}
+
+// SyncItems spawns the board before ReconcileAsync rebuilds both skill bars.
+// Spawning skills twice can clear the first load's source list or destroy its
+// renderers while their icons are still loading.
+[HarmonyPatch(typeof(BoardManager), nameof(BoardManager.SpawnCards))]
+internal static class FullRunSkillPresentationPatch
+{
+    private static bool Prepare() =>
+        AccessTools
+            .DeclaredMethod(typeof(BoardManager), nameof(BoardManager.SpawnCards))
+            .GetParameters()
+            .Any(p => p.Name == "rebuildSkillPresentationsFromSnapshot");
+
+    [HarmonyPrefix]
+    internal static void Prefix(ref List<Card> __0, bool rebuildSkillPresentationsFromSnapshot)
+    {
+        if (rebuildSkillPresentationsFromSnapshot && BppPatchHost.FullRunReplayActive)
+            __0 = __0.FindAll(card => card is not SkillCard);
+    }
+}
 
 // UpdateBarDividers starts a standalone zero-duration fade before appending the fade-in
 // to maxHealthSequence. A same-frame reset destroys its Image before DOTween's first tick.

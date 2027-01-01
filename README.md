@@ -2,7 +2,7 @@
 
 [English](README_en.md) · [上游 BazaarPlusPlus](https://github.com/BazaarPlusPlus/BazaarPlusPlus) · [社区 Releases](https://github.com/yceachan/BazaarPlusPlus/releases)
 
-![版本](https://img.shields.io/badge/version-6.8.2-6dd9a0?style=flat-square)
+![版本](https://img.shields.io/badge/version-6.9.0-6dd9a0?style=flat-square)
 
 BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Bazaar》的 x86-64 Linux 用户。在线服务和[数据上传规则](https://github.com/BazaarPlusPlus/BazaarPlusPlus#功能)沿用上游。
 
@@ -17,6 +17,8 @@ BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Ba
 | Fedora RPM | 首次安装用 `sudo dnf install ./文件名.rpm`，更新用 `sudo dnf upgrade ./文件名.rpm`。 |
 | Debian 12 DEB | 安装或更新用 `sudo apt install ./文件名.deb`。 |
 | AppImage | 执行 `chmod +x ./文件名.AppImage`，再运行 `./文件名.AppImage`。若 FUSE 挂载失败，可用 `./文件名.AppImage --appimage-extract-and-run`。 |
+
+需要将回放导出为视频时，建议在启动游戏前[安装 FFmpeg](#回放录屏)。普通回放无需 FFmpeg。
 
 使用 RPM 或 DEB 时，在应用菜单搜索 `bpp`，打开 **BazaarPlusPlus Proton**。AppImage 会直接打开安装器。确认游戏目录后，按提示安装或更新模组。
 
@@ -33,11 +35,18 @@ BazaarPlusPlus 的非官方社区版，面向通过 Steam Proton 运行《The Ba
 
 ## 回放录屏
 
-普通回放无需 FFmpeg。要导出视频，请在 Linux 主机上安装 FFmpeg，确保安装器能从 `PATH` 找到 `ffmpeg`，并确认显卡驱动支持 H.264 硬件编码。
+录屏需要 Linux 主机上的 FFmpeg 和支持 H.264 硬件编码的显卡驱动。若游戏提示「视频录制器不可用」，先在 Linux 终端运行 `ffmpeg -version`。如果找不到命令，按系统安装 FFmpeg。
+
+| 系统 | 安装命令 |
+| --- | --- |
+| Fedora | `sudo dnf install ffmpeg-free` |
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+
+安装后，从 BPP 安装器重新启动游戏，让录制进程加载 FFmpeg。
 
 录制进程优先尝试 NVIDIA NVENC（`h264_nvenc`）。若不可用，再依次探测 AMD 或 Intel 的 VA-API 设备（`h264_vaapi`）。可用 `BPP_VAAPI_DEVICE=/dev/dri/renderD128` 指定 VA-API 设备，NVENC 仍然优先。使用 `vainfo` 检查驱动时，H.264 配置下应有编码入口，例如 `VAEntrypointEncSlice`。
 
-从安装器点击「启动游戏」会同时启动录制进程。直接从 Steam 启动时，可以先在终端运行以下命令。AppImage 用户将 `bppinstaller` 换成 AppImage 文件路径。
+直接从 Steam 启动游戏时，先在终端运行以下命令并保持终端打开。AppImage 用户将 `bppinstaller` 换成 AppImage 文件路径。
 
 ```sh
 bppinstaller --proton-replay-host "/absolute/path/to/The Bazaar"
